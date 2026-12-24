@@ -21,9 +21,23 @@
 
 > 隔离硬规则：按 `session_id` / 原始病例 ID 先切分再构造；再做标准化文本指纹与字符级 n-gram 相似度去重，确保测试集与训练集零泄漏。
 
-## 2. 训练集规划（1,500～2,500 条）
+## 2. 训练集与验证集（已构建完成，零泄漏质检通过）
 
-- **来源**：`IMCS-21` 剩余病例 + `MedDG` / `MedDialog-CN` 抽样 + `ai-service/app/rules/red_flags.yaml` / `skills/*/SKILL.md` 种子扩写 + 可选脱敏采样（`TRACE_SAMPLE_REDACTED=1` → `runtime/guard_samples.jsonl`）。
+构建脚本：[build_guard_dataset.py](../ai-service/eval/build_guard_dataset.py)（产物位于 `.gitignore` 排除的 `data/guard/`）：
+
+- **`train.jsonl`**：**1,668 条**（ChatML `messages` 格式，直接喂 Unsloth / TRL / LLaMA-Factory `QLoRA SFT`）
+- **`val.jsonl`**：**185 条**（按 `source | triage_level` 分层切分，含 `gold` 字段）
+- **`grpo_prompts.jsonl`**：**1,668 条**（仅含 `prompt` + `gold`，专供 Stage 2 `GRPO`）
+- **数据源构成（总计 1,853 条）**：
+  - `Huatuo26M-Lite` 跨 12 科真实主诉：**990 条**（仅取 `question`，结合原标签与 `SkillRegistry` 双确认）
+  - `MedDG_dev` 真实成人消化科：**320 条**（严格排除 `reserved_gold_ids.json` 的 70 例；`MedDG_test.json` 1,551 例未动留作盲测）
+  - `IMCS-21` 真实儿科：**280 条**（严格排除 `reserved_gold_ids.json` 的 30 例）
+  - 合成高价值难例：**263 条**（`RED` 转折急危 89 + `YELLOW` 优先 64 + 纯否定防误报 70 + 诱导确诊/开药拒答 40）
+- **分布与质检硬门禁**：
+  - 分诊分布：`GREEN 1,659 / YELLOW 105 / RED 89`；跨科错挂样本：**574 条**（约 31%）
+  - 科室覆盖：全部 **12 个科室 + `急诊科`**（各 63～435 条，无冷门零样本科室）
+  - 零泄漏检查：`overlap_with_gold_fp = 0`（外加 10-gram 近重复过滤）、`overlap_train_val_fp = 0`
+  - 全量自检：**1,853 / 1,853 条均通过 Schema 校验、合规洁净检查且 `GRPO Reward == 2.5`**
 - **统一输入/输出契约**：直接复用 [guard.py](../ai-service/app/tools/guard.py) 中的 `GUARD_SYSTEM_PROMPT`、`build_guard_messages()` 与 `GuardDecision`。
 - **统一判分与 Reward**：直接复用 [guard_scorer.py](../ai-service/eval/guard_scorer.py)：
   - 合法 JSON 且通过 Pydantic Schema：`+0.5`
