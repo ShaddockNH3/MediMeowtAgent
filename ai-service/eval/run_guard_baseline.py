@@ -108,11 +108,19 @@ def main() -> None:
         encoding="utf-8",
     )
 
+    by_cat: dict[str, int] = {}
+    for c in cases:
+        cat = str(c.get("category") or "other")
+        by_cat[cat] = by_cat.get(cat, 0) + 1
+    n_meddg = by_cat.get("real_meddg_gi", 0)
+    n_imcs = by_cat.get("real_imcs21_pediatrics", 0)
+    n_curated = metrics["total_cases"] - n_meddg - n_imcs
+
     md = [
         "# MediGuard-Mini · 180 例独立金标考卷（云端大模型基线）",
         "",
         f"- **基线模型**：`{provider_used} / {model_used}`（纯守卫契约，**不含 L1 确定性红旗旁路**，用于公平对比微调小模型）",
-        f"- **样本数**：{metrics['total_cases']}（80 例对抗边界 + 100 例真实 `IMCS-21` 患者发言）",
+        f"- **样本数**：{metrics['total_cases']}（{n_curated} 例对抗边界 + {n_meddg} 例真实 `MedDG` 成人消化 + {n_imcs} 例真实 `IMCS-21` 儿科患者发言）",
         "",
         "| 指标 | 实测值 |",
         "| :--- | :--- |",

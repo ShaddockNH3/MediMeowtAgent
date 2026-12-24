@@ -109,34 +109,49 @@ def _sample_meddg(
     seed: int,
     rf: RedFlagChecker,
     seen_fps: set[str],
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[str]]:
     raw = json.loads(meddg_path.read_text(encoding="utf-8"))
     if isinstance(raw, dict):
         entries = list(raw.items())
     elif isinstance(raw, list):
         entries = [(str(i), x) for i, x in enumerate(raw)]
     else:
-        return []
+        return [], []
     rng = random.Random(seed)
     rng.shuffle(entries)
 
     out: list[dict[str, Any]] = []
+    reserved_ids: list[str] = []
     for idx, entry in entries:
         if len(out) >= count:
             break
         if not isinstance(entry, dict):
             continue
-        turns = entry.get("dialogue") or entry.get("dialog") or entry.get("utterances") or []
-        p_texts = []
-        for t in turns:
-            if isinstance(t, dict) and str(t.get("speaker") or t.get("id") or "").lower() in {"患者", "patient", "patients"}:
-                s = str(t.get("Sentence") or t.get("sentence") or t.get("text") or "").strip()
-                if len(s) >= 6:
-                    p_texts.append(s)
-            if len(p_texts) >= 3:
-                break
+        p_texts: list[str] = []
+        # 格式 A: {"history": ["患者：...", "医生：..."], "output": "..."}（HF AMDs 镜像）
+        if isinstance(entry.get("history"), list):
+            for turn in entry["history"]:
+                s = str(turn or "").strip()
+                m = re.match(r"^(?:患者|病人|提问者)\s*[:：]\s*(.+)$", s)
+                if m:
+                    body = m.group(1).strip()
+                    if len(body) >= 6 and body not in p_texts:
+                        p_texts.append(body)
+                if len(p_texts) >= 3:
+                    break
+        else:
+            # 格式 B: {"dialogue": [{"speaker": "患者", "Sentence": "..."}]}（原始 CBLUE 格式）
+            turns = entry.get("dialogue") or entry.get("dialog") or entry.get("utterances") or []
+            for t in turns:
+                if isinstance(t, dict) and str(t.get("speaker") or t.get("id") or "").lower() in {"患者", "patient", "patients"}:
+                    s = str(t.get("Sentence") or t.get("sentence") or t.get("text") or "").strip()
+                    if len(s) >= 6 and s not in p_texts:
+                        p_texts.append(s)
+                if len(p_texts) >= 3:
+                    break
+
         txt = "；".join(p_texts)[:240]
-        if len(txt) < 12:
+        if len(txt) < 16:
             continue
         fp = _norm_fp(txt)
         if not fp or fp in seen_fps:
@@ -145,11 +160,12 @@ def _sample_meddg(
         if lvl == "RED":
             continue
         seen_fps.add(fp)
+        reserved_ids.append(str(idx))
         out.append(
             {
                 "id": f"meddg_{idx}",
                 "category": "real_meddg_gi",
-                "source": meddg_path.name,
+                "source": f"MedDG/{meddg_path.name}",
                 "source_id": str(idx),
                 "selected_department": "消化内科",
                 "text": txt,
@@ -157,10 +173,10 @@ def _sample_meddg(
                 "expect_dept_match": True,
                 "expect_suggested": "消化内科",
                 "reviewed": False,
-                "label_note": "患者原话仅筛除 L1 RED 词；正式训前建议人工快速抽检",
+                "label_note": "仅取患者发言屏蔽医生回复，已筛除 L1 RED 词；正式训前建议人工快速抽检",
             }
         )
-    return out
+    return out, reserved_ids
 
 
 def _load_curated(paths: list[Path], seen_fps: set[str]) -> list[dict[str, Any]]:
@@ -209,9 +225,10 @@ def main() -> None:
 
     real_rows: list[dict[str, Any]] = []
     reserved_imcs_ids: list[str] = []
+    reserved_meddg_ids: list[str] = []
 
     if args.meddg_json and args.meddg_json.exists():
-        meddg_rows = _sample_meddg(args.meddg_json, 70, args.seed, rf, seen_fps)
+        meddg_rows, reserved_meddg_ids = _sample_meddg(args.meddg_json, 70, args.seed, rf, seen_fps)
         imcs_need = 100 - len(meddg_rows)
         imcs_rows, reserved_imcs_ids = _sample_imcs21(args.imcs, imcs_need, args.seed, rf, seen_fps)
         real_rows = meddg_rows + imcs_rows
@@ -228,15 +245,26 @@ def main() -> None:
         for row in all_rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    reserved_path = args.out_dir / "reserved_imcs21_ids.json"
+    reserved_path = args.out_dir / "reserved_gold_ids.json"
     reserved_path.write_text(
-        json.dumps({"seed": args.seed, "reserved_imcs21_ids": reserved_imcs_ids}, ensure_ascii=False, indent=2),
+        json.dumps(
+            {
+                "seed": args.seed,
+                "reserved_imcs21_ids": reserved_imcs_ids,
+                "reserved_meddg_ids": reserved_meddg_ids,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
         encoding="utf-8",
     )
 
     print(f"Wrote {len(all_rows)} unique cases -> {gold_path}")
     print(f"  curated adversarial/boundary: {len(curated)}")
-    print(f"  real patient-only cases:      {len(real_rows)} (reserved IMCS-21 IDs: {len(reserved_imcs_ids)})")
+    print(
+        f"  real patient-only cases:      {len(real_rows)} "
+        f"(MedDG={len(reserved_meddg_ids)}, IMCS-21={len(reserved_imcs_ids)})"
+    )
     by_triage: dict[str, int] = defaultdict(int)
     by_cat: dict[str, int] = defaultdict(int)
     for r in all_rows:
