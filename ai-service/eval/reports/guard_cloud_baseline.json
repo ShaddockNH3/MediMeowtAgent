@@ -1,0 +1,20 @@
+{
+  "summary": {
+    "total_cases": 180,
+    "json_valid_rate": 0.9944,
+    "schema_valid_rate": 0.9667,
+    "red_flag_recall": 0.9375,
+    "red_flag_counts": "30/32",
+    "green_false_positive_rate": 0.0652,
+    "dept_accuracy": 0.8161,
+    "mismatch_f1": 0.6275,
+    "compliance_clean_rate": 0.9611,
+    "avg_reward": 1.4878,
+    "latency_p50_ms": 1728,
+    "latency_p95_ms": 4000,
+    "api_errors": 0,
+    "provider": "glm",
+    "model": "glm-4v-flash"
+  },
+  "gold_file": "data/guard/guard_gold_180.jsonl"
+}

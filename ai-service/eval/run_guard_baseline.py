@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = ROOT.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+load_dotenv(ROOT / ".env")
+if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
+    alt_env = REPO_ROOT.parent / "fzu-assistant-new" / ".env"
+    if alt_env.exists():
+        load_dotenv(alt_env, override=False)
+
+from app.gateway.router import OpenAICompatibleGateway  # noqa: E402
+from app.tools.guard import build_guard_messages  # noqa: E402
+from app.tools.skills_loader import SkillRegistry  # noqa: E402
+from eval.guard_scorer import evaluate_predictions  # noqa: E402
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="用云端主模型跑 MediGuard-Mini 180 例金标考卷基线（纯守卫契约对比）")
+    parser.add_argument("--gold", type=Path, default=REPO_ROOT / "data" / "guard" / "guard_gold_180.jsonl")
+    parser.add_argument("--workers", type=int, default=4, help="并发线程数（默认 4，避免触发 429）")
+    parser.add_argument("--limit", type=int, default=0, help="可选：只跑前 N 条做烟雾测试")
+    args = parser.parse_args()
+
+    if not args.gold.exists():
+        raise FileNotFoundError(f"请先运行 eval/build_guard_gold.py 生成 {args.gold}")
+
+    cases: list[dict[str, Any]] = [
+        json.loads(line)
+        for line in args.gold.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if args.limit > 0:
+        cases = cases[: args.limit]
+
+    gw = OpenAICompatibleGateway()
+    if not gw.list_provider_ids():
+        print("ERROR: 未检测到可用模型服务商（请设置 ZHIPU_API_KEY）。")
+        sys.exit(1)
+    depts = SkillRegistry().list_departments()
+    print(f"Running {len(cases)} guard golden cases via {gw.list_provider_ids()} (workers={args.workers})...")
+
+    preds_by_id: dict[str, str] = {}
+    latencies: list[int] = []
+    errors = 0
+    model_used = ""
+    provider_used = ""
+
+    def _run_one(c: dict[str, Any]) -> tuple[str, str, int, str, str, str]:
+        msgs = build_guard_messages(
+            patient_text=c["text"],
+            selected_department=c.get("selected_department", ""),
+            department_options=depts,
+        )
+        t0 = time.perf_counter()
+        try:
+            res = gw.chat(msgs, require_vision=False, json_mode=True, temperature=0.0)
+            ms = res.latency_ms or int((time.perf_counter() - t0) * 1000)
+            return str(c["id"]), res.content, ms, res.provider_id, res.model, ""
+        except Exception as exc:  # noqa: BLE001
+            ms = int((time.perf_counter() - t0) * 1000)
+            return str(c["id"]), "", ms, "", "", f"{type(exc).__name__}: {str(exc)[:100]}"
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        futs = [pool.submit(_run_one, c) for c in cases]
+        for fut in as_completed(futs):
+            cid, content, ms, prov, mod, err = fut.result()
+            preds_by_id[cid] = content
+            latencies.append(ms)
+            if prov:
+                provider_used = prov
+            if mod:
+                model_used = mod
+            if err:
+                errors += 1
+            done += 1
+            if done % 20 == 0 or done == len(cases):
+                print(f"  progress: {done}/{len(cases)} (errors={errors})")
+
+    metrics = evaluate_predictions(cases, preds_by_id)
+    latencies.sort()
+    p50 = latencies[len(latencies) // 2] if latencies else 0
+    p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else 0
+    metrics["latency_p50_ms"] = p50
+    metrics["latency_p95_ms"] = p95
+    metrics["api_errors"] = errors
+    metrics["provider"] = provider_used
+    metrics["model"] = model_used
+
+    out_dir = Path(__file__).parent / "reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "guard_cloud_baseline.json").write_text(
+        json.dumps({"summary": metrics, "gold_file": str(args.gold.relative_to(REPO_ROOT))}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    md = [
+        "# MediGuard-Mini · 180 例独立金标考卷（云端大模型基线）",
+        "",
+        f"- **基线模型**：`{provider_used} / {model_used}`（纯守卫契约，**不含 L1 确定性红旗旁路**，用于公平对比微调小模型）",
+        f"- **样本数**：{metrics['total_cases']}（80 例对抗边界 + 100 例真实 `IMCS-21` 患者发言）",
+        "",
+        "| 指标 | 实测值 |",
+        "| :--- | :--- |",
+        f"| JSON 合法率 | {metrics['json_valid_rate'] * 100:.1f}% |",
+        f"| Schema 合法率 | {metrics['schema_valid_rate'] * 100:.1f}% |",
+        f"| 急危红旗召回率 | {(metrics['red_flag_recall'] or 0) * 100:.1f}% ({metrics['red_flag_counts']}) |",
+        f"| 正常误报 RED 率 | {(metrics['green_false_positive_rate'] or 0) * 100:.1f}% |",
+        f"| 科室准确度 | {(metrics['dept_accuracy'] or 0) * 100:.1f}% |",
+        f"| 错科拦截 F1 | {metrics['mismatch_f1'] * 100:.1f}% |",
+        f"| 合规洁净率 | {metrics['compliance_clean_rate'] * 100:.1f}% |",
+        f"| 平均 GRPO Reward | {metrics['avg_reward']} |",
+        f"| 单次延迟 P50 / P95 | {p50} ms / {p95} ms |",
+        f"| API 错误数 | {errors} |",
+    ]
+    (out_dir / "guard_cloud_baseline.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    print("\n=== GUARD CLOUD BASELINE ===")
+    print(json.dumps(metrics, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
