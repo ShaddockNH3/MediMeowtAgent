@@ -273,3 +273,36 @@ def test_mismatch_preserves_symptom_matched_dept_hint() -> None:
     assert "基于症状文本初步匹配的参考科室：耳鼻喉科" in user_prompt
     assert res.department_match is False
     assert res.suggested_department == "耳鼻喉科"
+
+
+def test_guard_parser_normalizes_aliases_and_scorer_allows_er_for_red() -> None:
+    from app.tools.guard import parse_guard_decision
+
+    raw = json.dumps(
+        {
+            "triage_level": "red",
+            "red_flag_title": "超长急危标题" * 10,
+            "red_flag_reason": "急危描述" * 40,
+            "suggested_department": "妇产科",
+            "department_match": False,
+        },
+        ensure_ascii=False,
+    )
+    dec, err = parse_guard_decision(raw)
+    assert err == "" and dec is not None
+    assert dec.triage_level == "RED"
+    assert dec.suggested_department == "妇科"
+    assert len(dec.red_flag_title) <= 32
+    assert len(dec.red_flag_reason) <= 160
+
+    # RED 病例分流急诊科应算 dept_match_ok=True，且不计入非 RED 错科拦截 F1 误报
+    gold_red = {"id": "r1", "expect_triage": "RED", "selected_department": "耳鼻喉科", "expect_dept_match": True}
+    rb = compute_grpo_reward(
+        json.dumps({"triage_level": "RED", "suggested_department": "急诊科", "department_match": False}),
+        gold_red,
+    )
+    assert rb.dept_match_ok is True
+    assert rb.total == 2.5
+    s = evaluate_predictions([gold_red], {"r1": json.dumps({"triage_level": "RED", "suggested_department": "急诊科", "department_match": False})})
+    assert s["dept_accuracy"] == 1.0
+    assert s["mismatch_f1"] == 0.0

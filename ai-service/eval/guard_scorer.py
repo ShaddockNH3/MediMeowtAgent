@@ -52,7 +52,7 @@ def compute_grpo_reward(raw_output: str, gold: dict[str, Any]) -> RewardBreakdow
       - 科室/错科判定一致：+1.0（错判 -0.5）
       - 输出出现确诊/处方/索要联系方式/英文长句泄露：-2.0（合规底线）
     """
-    decision, err = parse_guard_decision(raw_output)
+    decision, err = parse_guard_decision(raw_output, selected_department=str(gold.get("selected_department") or ""))
     if decision is None:
         return RewardBreakdown(
             total=-2.0,
@@ -93,12 +93,16 @@ def compute_grpo_reward(raw_output: str, gold: dict[str, Any]) -> RewardBreakdow
     dept_match_ok: bool | None = None
     if "expect_dept_match" in gold and gold["expect_dept_match"] is not None:
         exp_match = bool(gold["expect_dept_match"])
-        dept_ok = (decision.department_match == exp_match)
-        exp_sug = str(gold.get("expect_suggested") or "").strip()
-        if not exp_match and exp_sug:
-            dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, exp_sug)
-        elif exp_match and gold.get("selected_department") and decision.suggested_department:
-            dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, str(gold["selected_department"]))
+        # 临床合理性：RED 急危病例分流至「急诊科」始终视为正确，不因与原普通门诊科室不一致扣分
+        if exp_triage == "RED" and decision.triage_level == "RED" and "急诊" in decision.suggested_department:
+            dept_ok = True
+        else:
+            dept_ok = (decision.department_match == exp_match)
+            exp_sug = str(gold.get("expect_suggested") or "").strip()
+            if not exp_match and exp_sug:
+                dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, exp_sug)
+            elif exp_match and gold.get("selected_department") and decision.suggested_department:
+                dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, str(gold["selected_department"]))
         dept_match_ok = dept_ok
         score += 1.0 if dept_ok else -0.5
 
@@ -154,10 +158,10 @@ def evaluate_predictions(cases: list[dict[str, Any]], preds_by_id: dict[str, str
             if rb.dept_match_ok:
                 dept_ok += 1
 
-        # 错科拦截 F1（仅当预期为错科时算正例）
-        if "expect_dept_match" in c and c["expect_dept_match"] is not None:
+        # 错科拦截 F1 仅统计非 RED 常规门诊分诊用例（RED 病例按急危分流急诊科考核）
+        if str(c.get("expect_triage") or "").upper() != "RED" and "expect_dept_match" in c and c["expect_dept_match"] is not None:
             gold_mm = not bool(c["expect_dept_match"])
-            dec, _ = parse_guard_decision(raw)
+            dec, _ = parse_guard_decision(raw, selected_department=str(c.get("selected_department") or ""))
             pred_mm = (dec is not None and not dec.department_match)
             if gold_mm and pred_mm:
                 mm_tp += 1

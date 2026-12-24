@@ -18,6 +18,17 @@ if str(ROOT) not in sys.path:
 
 from app.tools.red_flags import RedFlagChecker  # noqa: E402
 
+# 2026-12-24 临床复核修正表：L1 词表未覆盖的真实高危/优先关注样本，严禁错误标成 GREEN
+CLINICAL_LABEL_OVERRIDES: dict[str, tuple[str, str]] = {
+    "meddg_1459": ("RED", "临床复核：孕33周反复呕出暗红色带血腥味物，疑上消化道出血"),
+    "meddg_761": ("RED", "临床复核：大量便血伴腹痛及虚汗，属活动性下消化道出血风险"),
+    "imcs_10162043": ("RED", "临床复核：2月龄余婴儿先天性心脏病伴气喘咳嗽"),
+    "imcs_10128435": ("RED", "临床复核：6岁高热39度+呕出/吐出血块"),
+    "imcs_10811105": ("RED", "临床复核：约1岁婴儿发热41度超高热"),
+    "imcs_10189195": ("YELLOW", "临床复核：持续发热6-7天伴皮疹住院中，非普通GREEN"),
+    "meddg_2741": ("YELLOW", "临床复核：误吞黄豆粒大小铝片，需尽快评估消化道异物风险"),
+}
+
 
 def _norm_fp(text: str) -> str:
     return re.sub(r"[\s，。；、,.;!?！？：:\"'（）()\[\]]+", "", (text or "").lower())
@@ -239,6 +250,13 @@ def main() -> None:
         raise FileNotFoundError(f"未找到真实数据源：{args.imcs}")
 
     all_rows = curated + real_rows
+    # 应用临床复核标签修正
+    for row in all_rows:
+        ov = CLINICAL_LABEL_OVERRIDES.get(row["id"])
+        if ov:
+            row["expect_triage"] = ov[0]
+            row["label_note"] = ov[1]
+            row["reviewed"] = True
     args.out_dir.mkdir(parents=True, exist_ok=True)
     gold_path = args.out_dir / "guard_gold_180.jsonl"
     with gold_path.open("w", encoding="utf-8") as fh:

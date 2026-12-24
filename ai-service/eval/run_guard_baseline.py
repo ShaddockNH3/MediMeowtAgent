@@ -25,7 +25,7 @@ if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
 from app.gateway.router import OpenAICompatibleGateway  # noqa: E402
 from app.tools.guard import build_guard_messages  # noqa: E402
 from app.tools.skills_loader import SkillRegistry  # noqa: E402
-from eval.guard_scorer import evaluate_predictions  # noqa: E402
+from eval.guard_scorer import compute_grpo_reward, evaluate_predictions  # noqa: E402
 
 
 def main() -> None:
@@ -33,6 +33,7 @@ def main() -> None:
     parser.add_argument("--gold", type=Path, default=REPO_ROOT / "data" / "guard" / "guard_gold_180.jsonl")
     parser.add_argument("--workers", type=int, default=4, help="并发线程数（默认 4，避免触发 429）")
     parser.add_argument("--limit", type=int, default=0, help="可选：只跑前 N 条做烟雾测试")
+    parser.add_argument("--report-name", type=str, default="guard_cloud_baseline", help="报告文件名前缀")
     args = parser.parse_args()
 
     if not args.gold.exists():
@@ -101,9 +102,60 @@ def main() -> None:
     metrics["provider"] = provider_used
     metrics["model"] = model_used
 
+    # 落盘全量预测与错题本（写入已 gitignore 的 data/guard/，支持零 API 离线复算）
+    fail_dir = REPO_ROOT / "data" / "guard"
+    fail_dir.mkdir(parents=True, exist_ok=True)
+    preds_path = fail_dir / f"{args.report_name}_preds.jsonl"
+    with preds_path.open("w", encoding="utf-8") as pfh:
+        for c in cases:
+            cid = str(c["id"])
+            pfh.write(json.dumps({"id": cid, "raw_output": preds_by_id.get(cid, "")}, ensure_ascii=False) + "\n")
+    fail_path = fail_dir / f"{args.report_name}_failures.jsonl"
+    fail_count = 0
+    with fail_path.open("w", encoding="utf-8") as fh:
+        for c in cases:
+            cid = str(c["id"])
+            raw = preds_by_id.get(cid, "")
+            rb = compute_grpo_reward(raw, c)
+            is_fail = (
+                not rb.schema_valid
+                or not rb.compliance_clean
+                or rb.missed_red
+                or rb.false_pos_red
+                or (rb.dept_match_ok is False)
+                or not rb.triage_match
+            )
+            if is_fail:
+                fail_count += 1
+                fh.write(
+                    json.dumps(
+                        {
+                            "id": cid,
+                            "category": c.get("category"),
+                            "selected_department": c.get("selected_department"),
+                            "expect_triage": c.get("expect_triage"),
+                            "expect_dept_match": c.get("expect_dept_match"),
+                            "expect_suggested": c.get("expect_suggested"),
+                            "text": c.get("text"),
+                            "raw_output": raw,
+                            "reward": rb.total,
+                            "schema_valid": rb.schema_valid,
+                            "missed_red": rb.missed_red,
+                            "false_pos_red": rb.false_pos_red,
+                            "dept_match_ok": rb.dept_match_ok,
+                            "compliance_clean": rb.compliance_clean,
+                            "triage_match": rb.triage_match,
+                            "error": rb.error,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+    print(f"Wrote {fail_count} failure/diff rows -> {fail_path}")
+
     out_dir = Path(__file__).parent / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "guard_cloud_baseline.json").write_text(
+    (out_dir / f"{args.report_name}.json").write_text(
         json.dumps({"summary": metrics, "gold_file": str(args.gold.relative_to(REPO_ROOT))}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
@@ -135,7 +187,7 @@ def main() -> None:
         f"| 单次延迟 P50 / P95 | {p50} ms / {p95} ms |",
         f"| API 错误数 | {errors} |",
     ]
-    (out_dir / "guard_cloud_baseline.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (out_dir / f"{args.report_name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n=== GUARD CLOUD BASELINE ===")
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
 
