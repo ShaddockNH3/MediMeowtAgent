@@ -1,0 +1,39 @@
+services:
+  ai-service:
+    image: python:3.12-slim
+    working_dir: /app/ai-service
+    volumes:
+      - .:/app
+    env_file:
+      - ./ai-service/.env
+    environment:
+      - AI_GRPC_HOST=0.0.0.0
+      - AI_GRPC_PORT=50051
+    ports:
+      - "50051:50051"
+    command: ["sh", "-c", "pip install uv && uv sync --frozen && uv run python -m app.server"]
+
+  backend:
+    image: python:3.12-slim
+    working_dir: /app/backend
+    volumes:
+      - .:/app
+    environment:
+      - AI_GRPC_TARGET=ai-service:50051
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+    ports:
+      - "8000:8000"
+    depends_on:
+      - ai-service
+    command: ["sh", "-c", "pip install uv && uv sync --frozen && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+  frontend:
+    image: node:22-slim
+    working_dir: /app/frontend
+    volumes:
+      - ./frontend:/app/frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"]

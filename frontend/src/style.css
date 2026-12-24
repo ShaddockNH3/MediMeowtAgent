@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+/* MedMind 设计令牌（提取自 Heidi Health 真实样式表） */
+:root {
+  --sand-25: #fcfaf8;
+  --sand-50: #f9f4f1;
+  --sand-100: #f6ece4;
+  --sand-200: #f0dfd1;
+  --sand-400: #e2cab6;
+  --white: #ffffff;
+  --white-80: rgb(255 255 255 / 0.84);
+
+  --bark-900: #28030f;
+  --bark-800: #4c2934;
+  --bark-600: #755760;
+
+  --sunlight-200: #fbf582;
+  --sunlight-300: #fdf444;
+
+  --forest-500: #588f60;
+  --forest-600: #407648;
+  --forest-700: #2b6433;
+  --forest-soft: #eef5ef;
+
+  --amber-text: #8c5209;
+  --amber-soft: #fcf3e1;
+
+  --crit-text: #b42318;
+  --crit-bg: #fceeed;
+  --crit-line: #f0c2be;
+
+  --shadow-xs: 0 1px 3px 1px rgb(120 90 60 / 0.06), 0 1px 1px 0 rgb(120 90 60 / 0.03);
+  --shadow-float: 0 12px 36px rgb(40 3 15 / 0.08), 0 2px 6px rgb(40 3 15 / 0.04);
+
+  --font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--sand-25);
+  color: var(--bark-900);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+
+.btn-mm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--sand-200);
+  background: var(--white);
+  color: var(--bark-900);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.btn-mm:hover { background: var(--sand-100); border-color: var(--sand-400); }
+.btn-mm:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-mm-sun { background: var(--sunlight-200); border-color: var(--sunlight-200); box-shadow: var(--shadow-xs); }
+.btn-mm-sun:hover { background: var(--sunlight-300); border-color: var(--sunlight-300); }
+.btn-mm-bark { background: var(--bark-900); border-color: var(--bark-900); color: var(--sand-50); }
+.btn-mm-bark:hover { background: var(--bark-800); border-color: var(--bark-800); }
+.btn-mm-ghost { background: transparent; border-color: transparent; }
+.btn-mm-ghost:hover { background: var(--sand-100); }
+.btn-mm-sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+
+.input-mm {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--sand-200);
+  background: var(--white);
+  color: var(--bark-900);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input-mm:focus { border-color: var(--bark-900); }
+
+.card-mm {
+  background: var(--white);
+  border: 1px solid var(--sand-200);
+  border-radius: 24px;
+  box-shadow: var(--shadow-xs);
+}
+.card-sand {
+  background: var(--sand-50);
+  border-radius: 24px;
+}
+
+.pill-mm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill-ok { background: var(--forest-soft); color: var(--forest-700); }
+.pill-warn { background: var(--amber-soft); color: var(--amber-text); }
+.pill-crit { background: var(--crit-bg); color: var(--crit-text); }
+.pill-sand { background: var(--sand-100); color: var(--bark-600); }
+.pill-sun { background: var(--sunlight-200); color: var(--bark-900); }
+
+.heidi-stage {
+  background:
+    radial-gradient(ellipse at 25% 95%, rgba(247, 232, 118, 0.78) 0%, transparent 50%),
+    radial-gradient(ellipse at 78% 85%, rgba(242, 224, 130, 0.65) 0%, transparent 48%),
+    linear-gradient(180deg, #b5daf0 0%, #d9e8f2 52%, #e8eccb 100%);
+}
+
+.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.data-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--bark-600);
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--sand-200);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--sand-100);
+  vertical-align: middle;
+}
+.data-table tbody tr { transition: background 0.12s; }
+.data-table tbody tr:hover { background: var(--sand-50); }
+.data-table tbody tr:last-child td { border-bottom: none; }

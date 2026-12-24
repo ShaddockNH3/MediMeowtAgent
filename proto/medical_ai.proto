@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package medmind.ai.v2;
+
+// 统一的预问诊 AI 服务契约（ai-service 与 backend 共用唯一真理源）
+
+enum IntakeStatus {
+  INTAKE_STATUS_UNSPECIFIED = 0;
+  NEED_FOLLOWUP = 1;
+  COMPLETED = 2;
+  RED_FLAG_ESCALATED = 3;
+  DEPARTMENT_MISMATCH = 4;
+  DEGRADED_FALLBACK = 5;
+  ERROR = 6;
+}
+
+message ChatMessage {
+  string id = 1;
+  string role = 2;        // "patient" | "assistant"
+  string content = 3;
+  string created_at = 4;
+}
+
+message Attachment {
+  string id = 1;          // 例如 "img_1" / "lab_1"
+  string filename = 2;
+  string kind = 3;        // "skin_photo" | "lab_report" | "auto"
+  string mime_type = 4;   // 例如 "image/jpeg" / "image/png"
+  bytes content = 5;      // 原始二进制（避免重复 Base64 前缀 bug）
+}
+
+message ProviderOverride {
+  string provider_id = 1; // "glm" | "deepseek" | "ollama" | "vllm" | "custom"
+  string base_url = 2;
+  string api_key = 3;
+  string model = 4;
+  bool redact_pii = 5;
+}
+
+message IntakeRequest {
+  string request_id = 1;
+  string session_id = 2;
+  string selected_department = 3;
+  string patient_text = 4;
+  repeated ChatMessage history = 5;
+  repeated Attachment attachments = 6;
+  string state_json = 7;          // 上一轮序列化后的 ClinicalState JSON（用于中断续聊）
+  int32 followup_round = 8;
+  int32 max_followup_rounds = 9;
+  ProviderOverride provider = 10; // 可选：前端动态切换/测试服务商
+}
+
+message IntakeEvent {
+  string event_type = 1;  // "trace" | "token" | "result" | "error"
+  string node = 2;
+  string status = 3;
+  string payload_json = 4;
+  int32 elapsed_ms = 5;
+}
+
+message IntakeResponse {
+  string request_id = 1;
+  string session_id = 2;
+  IntakeStatus status = 3;
+  string triage_level = 4;         // "GREEN" | "YELLOW" | "RED"
+  string selected_department = 5;
+  string suggested_department = 6;
+  string state_json = 7;           // 最新序列化状态，供下轮续聊
+  string result_json = 8;          // 严格校验后的 IntakeTurnResult JSON
+  string error_message = 9;
+}
+
+message ProviderTestRequest {
+  ProviderOverride provider = 1;
+}
+
+message ProviderTestResponse {
+  bool ok = 1;
+  int32 latency_ms = 2;
+  string model = 3;
+  string message = 4;
+}
+
+message HealthResponse {
+  bool ok = 1;
+  string version = 2;
+  repeated string loaded_skills = 3;
+  repeated string providers = 4;
+}
+
+service MedicalIntakeService {
+  rpc RunIntakeSync (IntakeRequest) returns (IntakeResponse);
+  rpc RunIntakeStream (IntakeRequest) returns (stream IntakeEvent);
+  rpc TestProvider (ProviderTestRequest) returns (ProviderTestResponse);
+  rpc HealthCheck (HealthEmpty) returns (HealthResponse);
+}
+
+message HealthEmpty {}

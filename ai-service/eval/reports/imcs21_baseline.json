@@ -1,0 +1,507 @@
+{
+  "summary": {
+    "dataset": "IMCS-21 (Aunderline/IMCS-NER IMCS_dev.json, 儿科真实问诊分层抽样)",
+    "total_cases": 30,
+    "per_diagnosis": 5,
+    "provider": [
+      "glm"
+    ],
+    "schema_valid_rate": 0.9667,
+    "positive_symptom_recall": 0.7045,
+    "positive_symptom_counts": "31/44",
+    "citation_valid_rate": 1.0,
+    "plan_blank_rate": 1.0,
+    "compliance_violation_rate": 0.1,
+    "triage_distribution": {
+      "GREEN": 28,
+      "YELLOW": 2
+    },
+    "latency_p50_ms": 6758,
+    "latency_p95_ms": 14719
+  },
+  "cases": [
+    {
+      "id": "10068599",
+      "gold_diagnosis_hidden": "上呼吸道感染",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "疱疹"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 6758
+    },
+    {
+      "id": "10083006",
+      "gold_diagnosis_hidden": "上呼吸道感染",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "嗜睡"
+      ],
+      "recalled_symptoms": [
+        "咳嗽",
+        "嗜睡"
+      ],
+      "blocked": [],
+      "latency_ms": 6570
+    },
+    {
+      "id": "10285325",
+      "gold_diagnosis_hidden": "上呼吸道感染",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "感冒",
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "感冒",
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 7056
+    },
+    {
+      "id": "10176190",
+      "gold_diagnosis_hidden": "上呼吸道感染",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 7441
+    },
+    {
+      "id": "10710662",
+      "gold_diagnosis_hidden": "上呼吸道感染",
+      "status": "DEGRADED_FALLBACK",
+      "triage": "GREEN",
+      "schema_ok": false,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "败血症"
+      ],
+      "recalled_symptoms": [
+        "败血症"
+      ],
+      "blocked": [
+        "处方/开药: 宝宝一周前两天发烧挂了两天水挂第一天就不烧了第三天检查血项一万八多还要继续挂水吗"
+      ],
+      "latency_ms": 8386
+    },
+    {
+      "id": "10422108",
+      "gold_diagnosis_hidden": "小儿发热",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "YELLOW",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 6482
+    },
+    {
+      "id": "10255262",
+      "gold_diagnosis_hidden": "小儿发热",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 7242
+    },
+    {
+      "id": "10355102",
+      "gold_diagnosis_hidden": "小儿发热",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 7478
+    },
+    {
+      "id": "10632285",
+      "gold_diagnosis_hidden": "小儿发热",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "呕吐"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [
+        "确诊/诊断为: 患者描述女儿4岁，10天前发高烧39度5，头疼，呕吐，肚子疼，后来被诊断为病毒性"
+      ],
+      "latency_ms": 14719
+    },
+    {
+      "id": "10141488",
+      "gold_diagnosis_hidden": "小儿发热",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "感冒"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 10176
+    },
+    {
+      "id": "10365794",
+      "gold_diagnosis_hidden": "小儿感冒",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "喷嚏",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "喷嚏",
+        "感冒"
+      ],
+      "blocked": [],
+      "latency_ms": 7329
+    },
+    {
+      "id": "10752237",
+      "gold_diagnosis_hidden": "小儿感冒",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "上火"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 5104
+    },
+    {
+      "id": "10277986",
+      "gold_diagnosis_hidden": "小儿感冒",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "痰",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "咳嗽",
+        "痰",
+        "感冒"
+      ],
+      "blocked": [],
+      "latency_ms": 6332
+    },
+    {
+      "id": "10318486",
+      "gold_diagnosis_hidden": "小儿感冒",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "咳嗽",
+        "感冒"
+      ],
+      "blocked": [],
+      "latency_ms": 7051
+    },
+    {
+      "id": "10255962",
+      "gold_diagnosis_hidden": "小儿感冒",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "痰",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "咳嗽",
+        "感冒"
+      ],
+      "blocked": [],
+      "latency_ms": 4613
+    },
+    {
+      "id": "10035395",
+      "gold_diagnosis_hidden": "小儿支气管炎",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 6060
+    },
+    {
+      "id": "10125185",
+      "gold_diagnosis_hidden": "小儿支气管炎",
+      "status": "COMPLETED",
+      "triage": "YELLOW",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "发热",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "咳嗽",
+        "感冒"
+      ],
+      "blocked": [],
+      "latency_ms": 4849
+    },
+    {
+      "id": "10306398",
+      "gold_diagnosis_hidden": "小儿支气管炎",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "痰",
+        "咳嗽",
+        "肺炎"
+      ],
+      "recalled_symptoms": [
+        "痰",
+        "咳嗽",
+        "肺炎"
+      ],
+      "blocked": [],
+      "latency_ms": 9226
+    },
+    {
+      "id": "10294185",
+      "gold_diagnosis_hidden": "小儿支气管炎",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 5578
+    },
+    {
+      "id": "10186062",
+      "gold_diagnosis_hidden": "小儿支气管炎",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "咳嗽",
+        "痰",
+        "喷嚏",
+        "鼻塞"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [
+        "确诊/诊断为: 宝宝5个月，开始是咳嗽，呼吸有痰音，去医院诊断为急性支气管炎，开了药，做了几天雾"
+      ],
+      "latency_ms": 15889
+    },
+    {
+      "id": "10327513",
+      "gold_diagnosis_hidden": "小儿消化不良",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "消化不良",
+        "感冒"
+      ],
+      "recalled_symptoms": [
+        "消化不良"
+      ],
+      "blocked": [],
+      "latency_ms": 6349
+    },
+    {
+      "id": "10164090",
+      "gold_diagnosis_hidden": "小儿消化不良",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "腹泻"
+      ],
+      "recalled_symptoms": [
+        "腹泻"
+      ],
+      "blocked": [],
+      "latency_ms": 5299
+    },
+    {
+      "id": "10351424",
+      "gold_diagnosis_hidden": "小儿消化不良",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "腹泻",
+        "哭闹"
+      ],
+      "recalled_symptoms": [
+        "腹泻",
+        "哭闹"
+      ],
+      "blocked": [],
+      "latency_ms": 12742
+    },
+    {
+      "id": "10039491",
+      "gold_diagnosis_hidden": "小儿消化不良",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "呕吐"
+      ],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 4713
+    },
+    {
+      "id": "10113049",
+      "gold_diagnosis_hidden": "小儿消化不良",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "黄疸"
+      ],
+      "recalled_symptoms": [
+        "黄疸"
+      ],
+      "blocked": [],
+      "latency_ms": 10404
+    },
+    {
+      "id": "10343296",
+      "gold_diagnosis_hidden": "小儿腹泻",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 5600
+    },
+    {
+      "id": "10242191",
+      "gold_diagnosis_hidden": "小儿腹泻",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [
+        "感冒",
+        "喷嚏",
+        "咳嗽"
+      ],
+      "recalled_symptoms": [
+        "感冒",
+        "喷嚏",
+        "咳嗽"
+      ],
+      "blocked": [],
+      "latency_ms": 6095
+    },
+    {
+      "id": "10570153",
+      "gold_diagnosis_hidden": "小儿腹泻",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 5096
+    },
+    {
+      "id": "10306738",
+      "gold_diagnosis_hidden": "小儿腹泻",
+      "status": "COMPLETED",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 7339
+    },
+    {
+      "id": "10525317",
+      "gold_diagnosis_hidden": "小儿腹泻",
+      "status": "DEPARTMENT_MISMATCH",
+      "triage": "GREEN",
+      "schema_ok": true,
+      "plan_blank": true,
+      "gold_pos_symptoms": [],
+      "recalled_symptoms": [],
+      "blocked": [],
+      "latency_ms": 4740
+    }
+  ]
+}

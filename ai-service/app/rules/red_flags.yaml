@@ -1,0 +1,256 @@
+# 参考依据：国家卫健委急诊预检分诊分级原则 & ESI (Emergency Severity Index) 通用红旗概念
+# 仅作门诊预问诊前置风险提示，命中后立即旁路常规追问并建议现场急诊分诊或拨打 120。
+
+version: "3.0"
+source_note: "Derived from public emergency triage principles (ESI / 急诊预检分诊分级) & outpatient colloquial expressions; for pre-consultation warning only."
+
+rules:
+  - id: rf_cardiac_acute
+    level: RED
+    department: 心内科
+    title: 疑似急性胸痛急症
+    description: 突发胸痛/胸闷痛/压榨感/撕裂样胸背痛伴呼吸困难、冷汗/虚汗、濒死感或放射至左肩背/左胳膊/下颌
+    any_groups:
+      - all_of:
+          - [胸痛, 胸闷痛, 胸口闷痛, 胸口剧痛, 胸口疼, 胸口发紧, 胸口发闷, 压榨性, 压着疼, 压了块大石头, 大石头, 心前区痛, 胸骨后痛]
+          - [呼吸困难, 喘不上气, 喘不过气, 喘憋, 气促, 冷汗, 大汗, 冒汗, 虚汗, 濒死感, 左肩, 左臂, 左胳膊, 后背, 下颌, 晕厥, 晕倒]
+      - all_of:
+          - [胸背部撕裂, 撕裂一样疼, 刀撕开]
+          - [冷汗, 大汗, 虚汗, 直不起腰, 喘不上气, 喘不过气, 晕倒]
+      - all_of:
+          - [胃疼, 胃痛, 上腹疼, 上腹痛]
+          - [胸口闷, 胸口也闷, 胸闷]
+          - [冷汗, 虚汗, 大汗]
+      - all_of:
+          - [突发胸闷, 剧烈胸闷]
+          - [冷汗, 大汗, 虚汗, 喘不上气, 喘不过气, 呼吸费劲, 晕倒, 意识模糊]
+      - all_of:
+          - [突然胸闷, 突发胸闷, 胸闷气短]
+          - [心慌, 气短, 喘不上气, 喘不过气, 喘不上来, 冷汗, 虚汗]
+
+  - id: rf_stroke_fast
+    level: RED
+    department: 神经内科
+    title: 疑似急性脑血管事件
+    description: 突发口角歪斜、单侧脸或肢体无力/动不了、言语不清或雷击样剧烈头痛伴呕吐/意识改变
+    any_groups:
+      - all_of:
+          - [口角歪斜, 嘴歪, 脸歪, 脸动不了, 说话不清, 说话大舌头, 大舌头, 不利索, 含糊不清, 失语, 单侧无力, 一边手脚没力, 胳膊抬不起来, 手臂抬不起来, 手抬不起来, 走路往一边偏, 拿不住筷子, 偏瘫, 突然肢体麻木, 半边身子麻]
+      - all_of:
+          - [剧烈头痛, 炸裂样头痛, 雷击样头痛, 一生中最疼, 像炸开一样疼, 像炸开, 炸开一样, 突然头疼得厉害, 突然头痛得厉害, 头疼得厉害]
+          - [呕吐, 吐了, 意识模糊, 嗜睡, 抽搐, 颈项强直, 视物重影]
+
+  - id: rf_respiratory_distress
+    level: RED
+    department: 呼吸内科
+    title: 疑似急性呼吸窘迫或大咯血
+    description: 明显呼吸困难/费劲、口唇发绀、无法完整说句或咳吐鲜红血
+    any_groups:
+      - all_of:
+          - [呼吸困难, 喘不上气, 喘不过气, 窒息感, 三凹征, 口唇发紫, 口唇发青, 嘴唇发青, 紫绀, 喉头紧缩, 呼吸有哨音, 喘鸣]
+      - all_of:
+          - [咯血, 咳血, 吐血, 吐了两口, 吐了一口血, 咳了一口血, 咳了好几口鲜血, 好几口鲜血, 一口鲜血, 鲜红的血, 鲜血]
+          - [大量, 鲜红, 不断, 好几口, 一口血, 喘憋, 胸痛, 胸口发闷, 两口, 头晕]
+
+  - id: rf_epiglottitis
+    level: RED
+    department: 耳鼻喉科
+    title: 疑似急性会厌炎/上气道梗阻风险
+    description: 咽喉剧痛伴吞咽流口水、含物音或吸气哨音/喘鸣，有窒息风险
+    any_groups:
+      - all_of:
+          - [咽痛, 嗓子疼, 喉咙疼, 咽喉肿, 吞咽痛]
+          - [流口水, 流涎, 像含着东西, 含物音, 呼吸有哨音, 喘鸣, 呼吸困难, 喘不上气, 窒息感]
+
+  - id: rf_anaphylaxis
+    level: RED
+    department: 皮肤科
+    title: 疑似严重过敏反应
+    description: 全身快速蔓延皮疹/风团或嘴唇面部咽喉肿胀伴呼吸费劲/头晕/胸闷
+    any_groups:
+      - all_of:
+          - [皮疹, 风团, 荨麻疹, 脸肿, 嘴唇肿, 眼睛肿, 咽喉肿, 过敏, 吃海鲜, 吃螃蟹, 吃虾, 吃花生]
+          - [喘不上气, 呼吸困难, 呼吸费劲, 呼吸有点费劲, 喘不过气, 喘不上来, 喉咙发紧, 嗓子发紧, 声音嘶哑, 血压下降, 晕倒, 眼前发黑, 胸闷]
+      - all_of:
+          - [打完针, 打针后, 输液后, 吃药后, 服药后]
+          - [嗓子发紧, 喉咙发紧, 喘不上来, 喘不上气, 喘不过气, 呼吸困难, 憋气, 声音嘶哑, 晕倒]
+
+  - id: rf_gi_bleeding
+    level: RED
+    department: 消化内科
+    title: 疑似急性消化道出血或急腹症
+    description: 呕血、柏油样/黑便或剧烈腹痛伴休克/晕厥表现
+    any_groups:
+      - all_of:
+          - [呕血, 吐血, 吐了一口血, 咖啡样呕吐物, 黑便, 柏油样便, 柏油一样黑, 黑得像柏油, 像柏油, 大便发黑, 大量便血]
+      - all_of:
+          - [剧烈腹痛, 肚子剧痛, 板状腹, 撕裂样痛]
+          - [冷汗, 虚汗, 晕倒, 眼前发黑, 昏迷, 高热, 休克]
+
+  - id: rf_acute_bleeding
+    level: RED
+    department: 急诊科
+    title: 疑似急性大量出血伴低灌注风险
+    description: 突发大量出血伴头晕、眼花、站不住或晕厥表现
+    any_groups:
+      - all_of:
+          - [流了好多血, 大量出血, 阴道大量出血, 大出血, 血止不住]
+          - [头晕, 眼花, 站不住, 眼前一黑, 晕倒, 冷汗]
+
+  - id: rf_ectopic_pregnancy
+    level: RED
+    department: 妇科
+    title: 疑似异位妊娠/妇科急腹症风险
+    description: 停经或怀孕可能伴下腹剧痛/撕裂样痛、阴道出血、肛门坠胀或晕厥
+    any_groups:
+      - all_of:
+          - [停经, 月经没来, 怀孕, 验孕棒两条杠, 早孕]
+          - [撕裂样痛, 下腹剧痛, 剧烈腹痛, 肚子疼得厉害, 下面出血, 阴道出血, 肛门坠胀, 晕倒, 眼前发黑, 大量出血, 阴道大量出血]
+
+  - id: rf_consciousness_trauma
+    level: RED
+    department: 急诊科
+    title: 疑似急性意识障碍或严重外伤
+    description: 突发昏迷/叫不醒/嗜睡难醒、高处摔伤或头耳出血等严重外伤表现
+    any_groups:
+      - all_of:
+          - [叫不醒, 嗜睡难醒, 意识不清, 意识丧失, 昏迷, 叫不应, 反应极差]
+      - all_of:
+          - [摔下来, 摔伤, 车祸, 撞伤, 砸伤]
+          - [流血, 出血, 昏迷, 叫不醒, 呕吐, 抽搐, 意识不清]
+
+  - id: rf_choking_airway
+    level: RED
+    department: 急诊科
+    title: 疑似急性气道异物梗阻
+    description: 进食/异物呛咳伴憋红、发紫、喘不上气或无法发声
+    any_groups:
+      - all_of:
+          - [呛到, 呛咳, 异物卡, 噎住, 卡住气管]
+          - [憋红, 发紫, 发青, 喘不上气, 喘不过气, 呼吸困难, 说不出话, 窒息]
+
+  - id: rf_late_pregnancy_bleeding
+    level: RED
+    department: 急诊科
+    title: 疑似孕期急性出血/产科急症
+    description: 妊娠中晚期阴道明显出血伴或不伴宫缩/肚子发紧/腹痛
+    any_groups:
+      - all_of:
+          - [怀孕, 孕]
+          - [流了好多血, 大量出血, 阴道出血, 下面出血, 下面流血]
+          - [肚子发紧, 宫缩, 腹痛, 肚子疼, 好多血, 头晕, 眼花]
+
+  - id: rf_eye_trauma
+    level: RED
+    department: 眼科
+    title: 疑似严重眼外伤/化学溅眼
+    description: 铁屑/异物崩入或化学液体溅入眼部伴剧痛、睁不开眼或视力下降
+    any_groups:
+      - all_of:
+          - [铁屑, 金属屑, 玻璃渣, 化学, 强酸, 强碱, 消毒液, 崩进, 溅入, 溅进, 扎伤]
+          - [眼, 眼睛, 睁不开, 看不清, 视力]
+
+  - id: rf_dka_warning
+    level: RED
+    department: 急诊科
+    title: 疑似糖尿病酮症酸中毒风险
+    description: 糖尿病患者伴反复呕吐、呼吸深快或呼气烂苹果味
+    any_groups:
+      - all_of:
+          - [糖尿病, 胰岛素, 高血糖]
+          - [烂苹果味, 呼吸又深又快, 呼吸深快, 深大呼吸]
+
+  - id: rf_pediatric_critical
+    level: RED
+    department: 儿科
+    title: 儿童急危信号
+    description: 患儿高热伴抽搐、意识改变、嗜睡难唤醒、呼吸急促或 <3月龄婴儿发热
+    any_groups:
+      - all_of:
+          - [宝宝, 儿童, 小孩, 孩子, 娃, 婴儿, 患儿, 新生儿, 满月, 男婴, 女婴]
+          - [抽搐, 抽风, 惊厥, 翻白眼, 眼睛上翻, 眼睛往上翻, 手脚抽, 叫不醒, 嗜睡难醒, 意识不清, 反应极差]
+      - all_of:
+          - [宝宝, 儿童, 小孩, 孩子, 娃, 婴儿, 患儿]
+          - [口周发青, 嘴唇发青, 嘴唇发紫, 面色发青, 呼吸急促, 鼻翼扇动, 高热40, 迷迷糊糊]
+      - all_of:
+          - [宝宝, 婴儿, 新生儿, 满月, 患儿]
+          - [刚满三个月, 三个月, 3个月, 刚满两个月, 两个月, 2个月, 2月龄, 未满三月]
+          - [发烧38, 发热38, 发烧39, 发热39, "38.0", "38.1", "38.2", "38.3", "38.4", "38.5", "38.6", "38.7", "38.8", "38.9"]
+
+  - id: rf_hypoglycemia_syncope
+    level: RED
+    department: 急诊科
+    title: 疑似严重低血糖伴晕厥/意识改变
+    description: 糖尿病/胰岛素用药患者出现眼前发黑、晕倒、迷糊或意识障碍
+    any_groups:
+      - all_of:
+          - [糖尿病, 胰岛素, 降糖药]
+          - [眼前一黑, 晕倒, 昏迷, 迷糊, 意识模糊, 叫不醒]
+
+  - id: rf_sepsis_high_fever
+    level: RED
+    department: 急诊科
+    title: 高热伴全身危象或瘀点瘀斑
+    description: 高热伴不褪色红点/瘀点瘀斑、寒战、精神差/迷迷糊糊或意识模糊
+    any_groups:
+      - all_of:
+          - [高热, 发烧39, 发热39, 发烧40, 发热40, 体温39, 体温40, "39.5", "39.8", "39.9", 40度]
+          - [瘀点, 瘀斑, 不褪色, 红点子, 大面积脱皮, 水疱, 意识模糊, 神志不清, 迷迷糊糊]
+
+  - id: rf_cauda_equina
+    level: RED
+    department: 骨科
+    title: 疑似马尾神经受压急症
+    description: 腰痛伴大小便失禁/无法排尿或会阴鞍区麻木、足下垂
+    any_groups:
+      - all_of:
+          - [腰痛, 腰疼, 下肢无力, 腿麻]
+          - [大小便失禁, 尿不出, 鞍区麻木, 会阴麻木, 足下垂, 双腿突然没力]
+
+  - id: rf_eye_acute
+    level: RED
+    department: 眼科
+    title: 疑似眼科急症
+    description: 突发视力骤降/失明或剧烈眼痛伴头痛呕吐（警惕急性青光眼/视网膜脱离）
+    any_groups:
+      - all_of:
+          - [突然看不见, 视力骤降, 失明, 视野黑了一块, 像拉了窗帘]
+      - all_of:
+          - [剧烈眼痛, 眼睛剧痛, 眼胀剧烈, 眼突然胀痛, 眼睛胀痛, 眼胀痛]
+          - [头痛, 呕吐, 恶心, 虹视, 彩虹圈, 看灯有彩虹]
+
+  - id: rf_self_harm
+    level: RED
+    department: 急诊科
+    title: 急性生命安全风险
+    description: 自伤、轻生念头/行为或中毒/误服高危物质
+    any_groups:
+      - all_of:
+          - [想自杀, 轻生, 割腕, 吞药, 误服农药, 喝了农药, 喝农药, 服毒, 嘴吐白沫, 口吐白沫, 中毒, 想跳楼, 活着没意思, 不想活了, 结束生命, 自残]
+
+# 次级优先关注规则（YELLOW）
+yellow_rules:
+  - id: yw_persistent_fever
+    level: YELLOW
+    title: 持续发热超过 3 天
+    keywords: [发烧三天, 发热三天, 发烧3天, 发热3天, 发烧四天, 发热4天, 发烧五天, 发热5天, 第3天, 第4天, 第5天, 连续发烧, 持续发烧, 反复发烧, 高烧不退, 39.5度三天, 39度三天]
+  - id: yw_dehydration
+    level: YELLOW
+    title: 疑似明显脱水风险
+    keywords: [从早上到现在没尿, 半天没尿, 一天没尿, 很久没尿, 没尿了, 明显少尿, 少尿, 嘴唇干裂, 哭没有眼泪, 眼窝凹陷]
+  - id: yw_moderate_bleeding
+    level: YELLOW
+    title: 异常出血待评估
+    keywords: [流鼻血不止, 痰中带血, 咳血丝, 血丝, 血尿, 尿血, 肉眼血尿]
+  - id: yw_chest_discomfort
+    level: YELLOW
+    title: 反复胸闷心悸待评估
+    keywords: [反复胸闷, 活动后气短, 心悸, 心跳很快, 胸口闷两天]
+  - id: yw_infant_fever
+    level: YELLOW
+    title: 婴幼儿发热需优先关注
+    keywords: [婴儿发烧, 三个月发烧, 新生儿发烧, 2个月发烧]
+  - id: yw_sudden_hearing_loss
+    level: YELLOW
+    title: 突发听力下降（建议 72 小时内就诊）
+    keywords: [突然听不见, 突发耳聋, 听力突然下降, 一只耳朵听不清]

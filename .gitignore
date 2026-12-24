@@ -211,3 +211,11 @@ MediMeowAI/zhipuGLM/config/config.yaml
 MediMeowAI/zhipuGLM/chroma_db_medical
 MediMeowAI/connect/pic
 MediMeowBackend/uploads
+
+# 运行时数据与本地数据库（避免误提交轨迹/SQLite/脱敏采样）
+ai-service/runtime/
+backend/runtime/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

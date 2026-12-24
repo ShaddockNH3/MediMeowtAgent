@@ -1,0 +1,1722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedMind · 预问诊辅助系统 · 原型</title>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    /* =====================================================================
+       MedMind Design Tokens — Grounded in live https://www.heidihealth.com/ja-jp
+       Extracted from active Tailwind v4 stylesheets:
+       sand-25 #fcfaf8 | sand-50 #f9f4f1 | sand-100 #f6ece4 | sand-200 #f0dfd1
+       bark-900 #28030f | bark-800 #4c2934 | bark-600 #755760
+       sunlight-200 #fbf582 | sunlight-300 #fdf444
+       forest-500 #588f60 | forest-600 #407648 | forest-700 #2b6433
+       ===================================================================== */
+    :root {
+      --sand-25: #fcfaf8;
+      --sand-50: #f9f4f1;
+      --sand-100: #f6ece4;
+      --sand-200: #f0dfd1;
+      --sand-400: #e2cab6;
+      --white: #ffffff;
+      --white-80: rgb(255 255 255 / 0.82);
+
+      --bark-900: #28030f;
+      --bark-800: #4c2934;
+      --bark-600: #755760;
+
+      --sunlight-200: #fbf582;
+      --sunlight-300: #fdf444;
+
+      --forest-500: #588f60;
+      --forest-600: #407648;
+      --forest-700: #2b6433;
+      --forest-soft: #eef5ef;
+
+      --amber-text: #8c5209;
+      --amber-soft: #fcf3e1;
+      --amber-line: #ebd2a4;
+
+      --crit-text: #b42318;
+      --crit-bg: #fceeed;
+      --crit-line: #f0c2be;
+
+      --r-sm: 6px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --r-xl: 16px;
+      --r-15xl: 20px;
+      --r-2xl: 24px;
+      --r-3xl: 36px;
+
+      --shadow-xs: 0 1px 3px 1px rgb(120 90 60 / 0.06), 0 1px 1px 0 rgb(120 90 60 / 0.03);
+      --shadow-float: 0 12px 36px rgb(40 3 15 / 0.08), 0 2px 6px rgb(40 3 15 / 0.04);
+
+      --font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--sand-25);
+      color: var(--bark-900);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea { font-family: inherit; font-size: 14px; color: inherit; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+    .icon { width: 17px; height: 17px; stroke-width: 1.75; flex-shrink: 0; }
+    .icon-sm { width: 14px; height: 14px; stroke-width: 1.75; flex-shrink: 0; }
+
+    /* ================= Prototype Sitemap Bar (Dev Only) ================= */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: var(--sand-50);
+      border-bottom: 1px solid var(--sand-200);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .proto-bar::-webkit-scrollbar { display: none; }
+    .proto-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--bark-900);
+      padding-right: 10px;
+      border-right: 1px solid var(--sand-200);
+      flex-shrink: 0;
+    }
+    .proto-gname {
+      font-size: 11px;
+      color: var(--bark-600);
+      margin-left: 6px;
+      margin-right: 2px;
+      opacity: 0.8;
+    }
+    .proto-link {
+      border: none;
+      background: transparent;
+      color: var(--bark-600);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .proto-link:hover { background: var(--sand-100); color: var(--bark-900); }
+    .proto-link.active { background: var(--bark-900); color: var(--sand-50); font-weight: 500; }
+
+    /* ================= Shared Primitives ================= */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      background: transparent;
+      color: var(--bark-900);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      cursor: pointer;
+      padding: 0;
+      white-space: nowrap;
+    }
+    .brand .brand-mark { width: 22px; height: 22px; stroke-width: 1.8; color: var(--bark-900); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--sand-200);
+      background: var(--white);
+      color: var(--bark-900);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--sand-100); border-color: var(--sand-400); }
+
+    .btn-sunlight {
+      background: var(--sunlight-200);
+      border-color: var(--sunlight-200);
+      color: var(--bark-900);
+      box-shadow: var(--shadow-xs);
+    }
+    .btn-sunlight:hover { background: var(--sunlight-300); border-color: var(--sunlight-300); }
+
+    .btn-bark {
+      background: var(--bark-900);
+      border-color: var(--bark-900);
+      color: var(--sand-50);
+    }
+    .btn-bark:hover { background: var(--bark-800); border-color: var(--bark-800); }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--bark-900);
+    }
+    .btn-ghost:hover { background: var(--sand-100); }
+
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .btn-block { width: 100%; }
+
+    .input, .textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 13px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--sand-200);
+      background: var(--white);
+      color: var(--bark-900);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus, .textarea:focus { border-color: var(--bark-900); }
+    .textarea { resize: vertical; line-height: 1.6; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; font-weight: 500; color: var(--bark-600); }
+
+    .muted { color: var(--bark-600); }
+    .meta { font-size: 12px; color: var(--bark-600); }
+
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-ok { background: var(--forest-600); }
+    .dot-warn { background: #c27803; }
+    .dot-crit { background: var(--crit-text); }
+    .dot-muted { background: #b5a3a8; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .pill-ok { background: var(--forest-soft); color: var(--forest-700); }
+    .pill-warn { background: var(--amber-soft); color: var(--amber-text); }
+    .pill-crit { background: var(--crit-bg); color: var(--crit-text); }
+    .pill-sand { background: var(--sand-100); color: var(--bark-600); }
+    .pill-sun { background: var(--sunlight-200); color: var(--bark-900); }
+
+    /* Controlled Picker (no native <select>) */
+    .picker-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 36px;
+      min-width: 120px;
+      padding: 0 12px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--sand-200);
+      background: var(--white);
+      color: var(--bark-900);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .picker-trigger:hover { border-color: var(--sand-400); }
+    .picker-menu {
+      position: fixed;
+      z-index: 120;
+      min-width: 160px;
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-lg);
+      padding: 5px;
+      box-shadow: var(--shadow-float);
+      display: none;
+    }
+    .picker-menu.open { display: block; }
+    .picker-opt {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--bark-900);
+      cursor: pointer;
+      text-align: left;
+    }
+    .picker-opt:hover { background: var(--sand-50); }
+    .picker-opt.selected { background: var(--sand-100); font-weight: 600; }
+
+    /* Switch toggle */
+    .toggle {
+      position: relative;
+      width: 36px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--sand-200);
+      border: none;
+      cursor: pointer;
+      transition: background 0.16s;
+      flex-shrink: 0;
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--white);
+      transition: transform 0.16s;
+    }
+    .toggle.on { background: var(--bark-900); }
+    .toggle.on::after { transform: translateX(14px); }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .data-table th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--bark-600);
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--sand-200);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--sand-100);
+      vertical-align: middle;
+    }
+    .data-table tbody tr { cursor: pointer; transition: background 0.12s; }
+    .data-table tbody tr:hover { background: var(--sand-50); }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    .page { display: none; min-height: calc(100vh - 40px); }
+    .page.active { display: block; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 150;
+      background: var(--bark-900);
+      color: var(--sand-50);
+      padding: 10px 16px;
+      border-radius: var(--r-lg);
+      font-size: 13px;
+      box-shadow: var(--shadow-float);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: min(360px, calc(100vw - 32px));
+    }
+    .toast.show { display: flex; }
+
+    /* ================= 01 首页 (Real Heidi Layout & Palette) ================= */
+    .heidi-header {
+      position: sticky;
+      top: 40px;
+      z-index: 40;
+      height: 72px;
+      background: var(--white-80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .heidi-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 14px;
+      color: var(--bark-900);
+    }
+    .heidi-nav button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: inherit;
+      font-size: 14px;
+      padding: 4px 0;
+      transition: color 0.14s;
+    }
+    .heidi-nav button:hover { color: var(--forest-500); }
+
+    .heidi-hero {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 48px 24px 36px;
+      text-align: center;
+    }
+    .heidi-hero h1 {
+      font-size: clamp(32px, 4.6vw, 56px);
+      line-height: 1.12;
+      letter-spacing: -0.04em;
+      font-weight: 400;
+      color: var(--bark-900);
+      margin: 0 0 18px;
+    }
+    .heidi-hero p {
+      max-width: 560px;
+      margin: 0 auto 24px;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--bark-600);
+      letter-spacing: -0.01em;
+    }
+    .heidi-cta-row {
+      display: inline-flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 36px;
+    }
+
+    /* Heidi's signature floating sky+meadow preview frame */
+    .heidi-stage {
+      position: relative;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 48px 28px 28px;
+      border-radius: var(--r-3xl);
+      background:
+        radial-gradient(ellipse at 25% 95%, rgba(247, 232, 118, 0.78) 0%, transparent 50%),
+        radial-gradient(ellipse at 78% 85%, rgba(242, 224, 130, 0.65) 0%, transparent 48%),
+        linear-gradient(180deg, #b5daf0 0%, #d9e8f2 52%, #e8eccb 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      overflow: hidden;
+    }
+
+    .stage-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--white);
+      padding: 5px;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-xs);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .stage-tab {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--bark-600);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .stage-tab.active {
+      background: var(--sand-50);
+      color: var(--bark-900);
+      font-weight: 600;
+    }
+
+    .stage-card {
+      width: 100%;
+      max-width: 680px;
+      min-height: 158px;
+      background: var(--white);
+      border-radius: var(--r-2xl);
+      padding: 28px 32px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .stage-card-text {
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--bark-900);
+      max-width: 540px;
+    }
+
+    .switchblade {
+      display: inline-flex;
+      background: var(--sand-50);
+      padding: 5px;
+      border-radius: var(--r-xl);
+      gap: 4px;
+      box-shadow: var(--shadow-xs);
+    }
+    .sb-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 18px;
+      border-radius: var(--r-lg);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--bark-600);
+      cursor: pointer;
+    }
+    .sb-btn.active {
+      background: var(--bark-900);
+      color: var(--sand-50);
+    }
+
+    /* Feature Split Panels (exact Heidi rounded-3xl bg-sand-50) */
+    .heidi-section {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 56px 24px;
+    }
+    .heidi-section h2 {
+      font-size: clamp(28px, 3.6vw, 44px);
+      line-height: 1.14;
+      letter-spacing: -0.04em;
+      font-weight: 400;
+      margin: 0 0 28px;
+    }
+    .feature-split {
+      background: var(--sand-50);
+      border-radius: var(--r-3xl);
+      padding: 40px 44px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 36px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .feature-split h3 { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .feature-split p { font-size: 15px; color: var(--bark-600); margin: 0 0 22px; line-height: 1.65; }
+    .feature-mock {
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-2xl);
+      padding: 22px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    /* 3-col Metrics (exact Heidi middle sunlight card) */
+    .metrics-trio {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .trio-card {
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-2xl);
+      padding: 28px 26px;
+    }
+    .trio-card.sun {
+      background: var(--sunlight-200);
+      border-color: var(--sunlight-200);
+    }
+    .trio-num { font-size: 40px; letter-spacing: -0.04em; font-weight: 400; line-height: 1.1; margin-bottom: 8px; }
+    .trio-lbl { font-size: 14px; color: var(--bark-600); }
+    .trio-card.sun .trio-lbl { color: var(--bark-900); }
+
+    /* Bottom Sunlight Banner + Rounded Footer */
+    .sun-banner {
+      max-width: 1132px;
+      margin: 24px auto 40px;
+      padding: 56px 24px;
+      background: var(--sunlight-200);
+      border-radius: var(--r-3xl);
+      text-align: center;
+    }
+    .sun-banner h2 {
+      font-size: clamp(28px, 3.8vw, 48px);
+      font-weight: 400;
+      letter-spacing: -0.04em;
+      margin: 0 0 22px;
+      color: var(--bark-900);
+    }
+    .heidi-footer {
+      background: var(--sand-50);
+      border-top-left-radius: var(--r-3xl);
+      border-top-right-radius: var(--r-3xl);
+      padding: 40px 28px;
+      color: var(--bark-600);
+      font-size: 13px;
+    }
+    .heidi-footer-inner {
+      max-width: 1132px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* ================= 02 登录 / 注册 ================= */
+    .auth-shell {
+      min-height: calc(100vh - 40px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      padding: 24px;
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+      align-items: stretch;
+    }
+    .auth-visual {
+      background: var(--sand-50);
+      border-radius: var(--r-3xl);
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .auth-visual h2 {
+      font-size: 32px;
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+      margin: 0 0 12px;
+    }
+    .auth-form-pane {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 396px;
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-2xl);
+      padding: 32px;
+      box-shadow: var(--shadow-xs);
+    }
+    .auth-card h1 { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; margin: 0 0 6px; }
+
+    /* ================= APP SHELL (Patient & Doctor) ================= */
+    .app-topbar {
+      position: sticky;
+      top: 40px;
+      z-index: 30;
+      height: 64px;
+      background: var(--white-80);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--sand-200);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .app-nav {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--sand-50);
+      padding: 4px;
+      border-radius: var(--r-lg);
+    }
+    .app-nav button {
+      border: none;
+      background: transparent;
+      padding: 6px 14px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      color: var(--bark-600);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .app-nav button.active {
+      background: var(--bark-900);
+      color: var(--sand-50);
+      font-weight: 500;
+    }
+    .wrap-md { max-width: 1060px; margin: 0 auto; padding: 28px 20px 56px; }
+
+    .surface-card {
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-2xl);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-xs);
+    }
+    .sand-card {
+      background: var(--sand-50);
+      border-radius: var(--r-2xl);
+      padding: 20px 22px;
+    }
+
+    /* Patient Home dept cards */
+    .dept-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .dept-card {
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-15xl);
+      padding: 18px 20px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dept-card:hover { background: var(--sand-50); border-color: var(--sand-400); }
+    .dept-card strong { display: flex; justify-content: space-between; align-items: center; font-size: 15px; margin-bottom: 4px; }
+    .dept-card span { font-size: 13px; color: var(--bark-600); }
+
+    /* Patient Intake */
+    .intake-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.8fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .msg-block {
+      padding: 16px 18px;
+      border-radius: var(--r-15xl);
+      margin-bottom: 12px;
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+    .msg-patient { background: var(--sand-100); color: var(--bark-900); }
+    .msg-ai { background: var(--white); border: 1px solid var(--sand-200); }
+    .opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .opt-btn {
+      padding: 10px 13px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--sand-200);
+      background: var(--sand-25);
+      color: var(--bark-900);
+      font-size: 13.5px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .opt-btn:hover { border-color: var(--sand-400); }
+    .opt-btn.selected {
+      background: var(--sunlight-200);
+      border-color: var(--sunlight-200);
+      font-weight: 500;
+    }
+    .red-banner {
+      display: none;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: var(--r-15xl);
+      background: var(--crit-bg);
+      border: 1px solid var(--crit-line);
+      color: var(--crit-text);
+      margin-bottom: 14px;
+      font-size: 13.5px;
+    }
+    .red-banner.show { display: flex; }
+
+    /* Doctor Workbench (Heidi 4-tab bar + split view) */
+    .doc-shell {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      min-height: calc(100vh - 40px);
+    }
+    .doc-side {
+      background: var(--sand-50);
+      border-right: 1px solid var(--sand-200);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .doc-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 22px; }
+    .doc-side-foot { display: flex; justify-content: space-between; align-items: center; }
+    .doc-nav button {
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: var(--r-lg);
+      font-size: 14px;
+      color: var(--bark-600);
+      cursor: pointer;
+      text-align: left;
+    }
+    .doc-nav button .l { display: inline-flex; align-items: center; gap: 9px; }
+    .doc-nav button:hover { background: var(--sand-100); color: var(--bark-900); }
+    .doc-nav button.active { background: var(--bark-900); color: var(--sand-50); font-weight: 500; }
+
+    .doc-main { padding: 24px 28px 48px; min-width: 0; }
+    .wb-split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .ev-card {
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-15xl);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      transition: border-color 0.16s, background 0.16s;
+    }
+    .ev-card.hl {
+      background: #fefce0;
+      border-color: #d6c83b;
+    }
+    .ev-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: var(--sand-100);
+      color: var(--bark-900);
+      font-weight: 500;
+    }
+    .soap-row {
+      padding: 9px 11px;
+      border-radius: var(--r-lg);
+      cursor: pointer;
+      margin-bottom: 4px;
+      font-size: 14px;
+      line-height: 1.55;
+      transition: background 0.14s;
+    }
+    .soap-row:hover { background: var(--sand-50); }
+    .soap-row.active { background: var(--sunlight-200); }
+    .cite {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--sand-100);
+      color: var(--bark-900);
+      margin-left: 5px;
+      white-space: nowrap;
+      display: inline-block;
+    }
+    .cite.miss { background: var(--amber-soft); color: var(--amber-text); }
+
+    .wb-m-tabs { display: none; margin-bottom: 14px; }
+
+    /* Settings split (Cherry Studio provider layout in Heidi theme) */
+    .split-panel {
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      background: var(--white);
+      border: 1px solid var(--sand-200);
+      border-radius: var(--r-2xl);
+      overflow: hidden;
+    }
+    .split-rail {
+      background: var(--sand-50);
+      border-right: 1px solid var(--sand-200);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rail-btn {
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: var(--r-lg);
+      font-size: 13.5px;
+      color: var(--bark-600);
+      cursor: pointer;
+      text-align: left;
+    }
+    .rail-btn:hover { background: var(--sand-100); color: var(--bark-900); }
+    .rail-btn.active { background: var(--bark-900); color: var(--sand-50); font-weight: 500; }
+    .split-body { padding: 24px 28px; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+    .sw-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--sand-100);
+      font-size: 13.5px;
+    }
+
+    /* ================= RESPONSIVE ================= */
+    @media (max-width: 1023px) {
+      .heidi-nav { display: none; }
+      .feature-split, .auth-shell, .intake-grid, .wb-split, .metrics-trio { grid-template-columns: minmax(0, 1fr); }
+      .doc-shell { grid-template-columns: minmax(0, 1fr); }
+      .doc-side { border-right: none; border-bottom: 1px solid var(--sand-200); padding: 12px 16px; }
+      .doc-nav { flex-direction: row; margin-top: 10px; overflow-x: auto; }
+      .doc-nav button { flex-shrink: 0; }
+      .doc-side-foot { display: none; }
+      .doc-main { padding: 18px 16px 40px; }
+      .wb-m-tabs { display: flex; }
+      .wb-hide { display: none; }
+    }
+    @media (max-width: 639px) {
+      .heidi-header { padding: 0 14px; height: 60px; }
+      .heidi-hero { padding: 28px 16px 24px; }
+      .heidi-stage { padding: 28px 14px 20px; border-radius: 24px; }
+      .stage-card { padding: 20px 16px; }
+      .heidi-section { padding: 36px 16px; }
+      .feature-split { padding: 24px 18px; border-radius: 24px; }
+      .auth-shell { padding: 12px; gap: 12px; }
+      .auth-visual { display: none; }
+      .auth-card { padding: 22px 18px; }
+      .app-topbar { padding: 0 12px; height: 56px; }
+      .app-nav button { padding: 5px 9px; font-size: 12.5px; }
+      .wrap-md { padding: 18px 14px 40px; }
+      .dept-grid, .opt-grid { grid-template-columns: minmax(0, 1fr); }
+      .split-panel { grid-template-columns: minmax(0, 1fr); }
+      .split-rail { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--sand-200); }
+      .rail-btn { flex-shrink: 0; }
+      .split-body { padding: 18px 16px; }
+      .hide-xs { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 原型页面索引条 -->
+  <div class="proto-bar">
+    <span class="proto-label">MedMind · 原型（10 页）</span>
+    <span class="proto-gname">公共</span>
+    <button class="proto-link active" data-go="landing">01 首页</button>
+    <button class="proto-link" data-go="auth">02 登录/注册</button>
+    <span class="proto-gname">患者</span>
+    <button class="proto-link" data-go="p-home">03 患者中心</button>
+    <button class="proto-link" data-go="p-intake">04 预问诊对话</button>
+    <button class="proto-link" data-go="p-summary">05 准备清单</button>
+    <span class="proto-gname">医生</span>
+    <button class="proto-link" data-go="d-queue">06 接诊队列</button>
+    <button class="proto-link" data-go="d-workbench">07 双栏工作台</button>
+    <button class="proto-link" data-go="d-skills">08 科室规范</button>
+    <span class="proto-gname">系统</span>
+    <button class="proto-link" data-go="s-providers">09 模型网关</button>
+    <button class="proto-link" data-go="s-trace">10 执行轨迹</button>
+  </div>
+
+  <!-- ================= 01 首页 ================= -->
+  <section class="page active" id="page-landing">
+    <header class="heidi-header">
+      <button class="brand" data-go="landing">
+        <i data-lucide="heart-pulse" class="brand-mark"></i>
+        <span>MedMind</span>
+      </button>
+      <nav class="heidi-nav">
+        <button data-go="p-intake">患者预问诊</button>
+        <button data-go="d-workbench">医生工作台</button>
+        <button data-go="d-skills">科室规范</button>
+        <button data-go="s-providers">模型网关</button>
+        <button data-go="s-trace">执行轨迹</button>
+      </nav>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-ghost btn-sm" data-go="auth">登录</button>
+        <button class="btn btn-sunlight btn-sm" data-go="p-home">开始使用</button>
+      </div>
+    </header>
+
+    <div class="heidi-hero">
+      <h1>门诊预问诊与<br />结构化记录辅助</h1>
+      <p>收集患者主诉、补充追问、患处照片与化验单信息，生成可回溯原文的 SOAP 草稿。医疗建议区始终留白，由医生审核填写。</p>
+      <div class="heidi-cta-row">
+        <button class="btn btn-sunlight" data-go="p-intake">开始患者预问诊</button>
+        <button class="btn btn-ghost" data-go="d-queue">进入医生工作台</button>
+      </div>
+
+      <div class="heidi-stage">
+        <div class="stage-tabs" id="hero-stage-tabs">
+          <button class="stage-tab" data-st="info"><i data-lucide="list-plus" class="icon-sm"></i>补充信息</button>
+          <button class="stage-tab active" data-st="chat"><i data-lucide="message-square" class="icon-sm"></i>对话记录</button>
+          <button class="stage-tab" data-st="soap"><i data-lucide="file-text" class="icon-sm"></i>SOAP 记录</button>
+          <button class="stage-tab" data-st="prep"><i data-lucide="clipboard-check" class="icon-sm"></i>准备清单</button>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-card-text" id="hero-stage-text">「前臂外侧起了一片小红疹，有点痒，昨天下午开始的。」</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">
+            <span class="pill pill-sand"><span class="dot dot-ok"></span>皮肤科 · 已脱敏</span>
+            <button class="btn btn-bark btn-sm" data-go="d-workbench">打开工作台预览</button>
+          </div>
+        </div>
+
+        <div class="switchblade" id="hero-switchblade">
+          <button class="sb-btn active" data-sb="intake">预问诊采集</button>
+          <button class="sb-btn" data-sb="evidence">溯源核对</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="heidi-section">
+      <h2>主要功能</h2>
+      <div class="feature-split">
+        <div>
+          <h3>动态追问与红旗提示</h3>
+          <p>按患者口述与上传图片动态决定下一步工具调用；缺关键信息仅追问 1–2 句，命中急危症状规则时直接提示前往急诊分诊台。</p>
+          <button class="btn btn-bark btn-sm" data-go="p-intake">查看患者端</button>
+        </div>
+        <div class="feature-mock">
+          <div class="meta" style="margin-bottom:8px;">追问示例 · 皮肤科</div>
+          <div style="font-size:15px;margin-bottom:12px;">发病前是否接触过新的洗衣液、食物或药物？</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="pill pill-sun">更换了洗衣液</span>
+            <span class="pill pill-sand">海鲜过敏史</span>
+            <span class="pill pill-sand">无明显变化</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature-split">
+        <div>
+          <h3>双栏溯源 SOAP 草稿</h3>
+          <p>左侧保留原始对话、患处照片与化验单 OCR 提取结果，右侧生成结构化 SOAP 草稿；点击任意引用编号即可高亮原文，杜绝无依据编造。</p>
+          <button class="btn btn-bark btn-sm" data-go="d-workbench">查看医生端</button>
+        </div>
+        <div class="feature-mock">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+            <span class="meta">YM-1012 · 血常规摘录</span>
+            <span class="pill pill-warn">偏高临界</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--sand-100);font-size:14px;">
+            <span>嗜酸性粒细胞%</span>
+            <span class="tabular" style="font-weight:600;">7.8%（参考 0.4–8.0%）</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="heidi-section" style="padding-top:12px;">
+      <h2>当前范围与指标</h2>
+      <div class="metrics-trio">
+        <div class="trio-card">
+          <div class="trio-num tabular">6</div>
+          <div class="trio-lbl">首发临床科室（SKILL.md 按需加载）</div>
+        </div>
+        <div class="trio-card sun">
+          <div class="trio-num tabular">Plan</div>
+          <div class="trio-lbl">医疗建议区强制留白，仅由医生签写</div>
+        </div>
+        <div class="trio-card">
+          <div class="trio-num tabular">待测</div>
+          <div class="trio-lbl">重构后基于 IMCS-21 实测输出基线</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sun-banner">
+      <h2>按真实流程重做每一页</h2>
+      <button class="btn btn-bark" data-go="p-home">进入体验 →</button>
+    </div>
+
+    <footer class="heidi-footer">
+      <div class="heidi-footer-inner">
+        <span class="brand"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</span>
+        <span>仅作门诊预问诊辅助与信息整理，不构成医疗诊断或处方建议。</span>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= 02 登录 / 注册 ================= -->
+  <section class="page" id="page-auth">
+    <div class="auth-shell">
+      <div class="auth-visual">
+        <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+        <div>
+          <h2>登录患者或<br />医生工作台</h2>
+          <p class="muted" style="max-width:340px;font-size:15px;">支持手机号登录查看预问诊记录与准备清单，或使用医生工号进入接诊队列与审核工作台。</p>
+        </div>
+        <div class="meta" style="display:flex;align-items:center;gap:6px;">
+          <i data-lucide="shield-check" class="icon-sm"></i>演示环境外发前自动脱敏姓名、手机号与证件号
+        </div>
+      </div>
+
+      <div class="auth-form-pane">
+        <div class="auth-card">
+          <h1>登录</h1>
+          <p class="muted" style="margin:0 0 18px;">选择账号类型继续。</p>
+
+          <div class="switchblade" id="auth-role" style="width:100%;margin-bottom:20px;">
+            <button type="button" class="sb-btn active" style="flex:1;" data-role="patient">患者</button>
+            <button type="button" class="sb-btn" style="flex:1;" data-role="doctor">医生</button>
+          </div>
+
+          <form id="auth-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="field">
+              <label id="auth-id-lbl">手机号</label>
+              <input class="input" id="auth-id-in" placeholder="请输入 11 位手机号" />
+            </div>
+            <div class="field">
+              <label>密码</label>
+              <input class="input" type="password" placeholder="请输入密码" />
+            </div>
+            <button type="submit" class="btn btn-sunlight btn-block">登录</button>
+            <button type="button" class="btn btn-ghost btn-block" data-go="p-home">访客体验患者预问诊</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 患者中心 ================= -->
+  <section class="page" id="page-p-home">
+    <header class="app-topbar">
+      <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+      <nav class="app-nav">
+        <button class="active" data-go="p-home">我的记录</button>
+        <button data-go="p-intake">预问诊</button>
+        <button data-go="p-summary">准备清单</button>
+      </nav>
+      <button class="btn btn-ghost btn-sm hide-xs" data-go="auth">林女士</button>
+    </header>
+
+    <div class="wrap-md">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:22px;flex-wrap:wrap;">
+        <div>
+          <h1 style="font-size:28px;font-weight:400;letter-spacing:-0.03em;margin:0 0 4px;">我的预问诊</h1>
+          <div class="muted">选择科室开始新会话，或继续待补充记录。</div>
+        </div>
+        <button class="btn btn-sunlight" data-go="p-intake"><i data-lucide="plus" class="icon-sm"></i>发起预问诊</button>
+      </div>
+
+      <div class="dept-grid" id="p-dept-grid"></div>
+
+      <div class="surface-card" style="padding:8px 0;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>编号</th><th>科室</th><th>主要描述</th><th>状态</th><th>时间</th></tr></thead>
+            <tbody>
+              <tr data-go="p-intake"><td class="mono meta">YM-1012</td><td>皮肤科</td><td>前臂外侧红疹伴瘙痒 1 天</td><td><span class="pill pill-warn">待补充 1/3</span></td><td class="tabular meta">今天 10:12</td></tr>
+              <tr data-go="p-summary"><td class="mono meta">YM-0984</td><td>呼吸内科</td><td>干咳 4 天，夜间加重</td><td><span class="pill pill-ok">已生成草稿</span></td><td class="tabular meta">12-19 14:20</td></tr>
+              <tr data-go="p-summary"><td class="mono meta">YM-0911</td><td>耳鼻喉科</td><td>咽部异物感伴声音嘶哑</td><td><span class="pill pill-sand">医生已审核</span></td><td class="tabular meta">11-28 09:45</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 04 预问诊对话 ================= -->
+  <section class="page" id="page-p-intake">
+    <header class="app-topbar">
+      <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+      <nav class="app-nav">
+        <button data-go="p-home">我的记录</button>
+        <button class="active" data-go="p-intake">预问诊</button>
+        <button data-go="p-summary">准备清单</button>
+      </nav>
+      <button class="btn btn-sm hide-xs" data-go="p-summary">查看草稿</button>
+    </header>
+
+    <div class="wrap-md">
+      <div class="intake-grid">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="picker-trigger" id="dept-picker"><span id="dept-val">皮肤科</span><i data-lucide="chevron-down" class="icon-sm"></i></button>
+              <span class="pill pill-sand tabular">补充轮次 1 / 3</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-redflag" style="color:var(--crit-text);border-color:var(--crit-line);background:var(--crit-bg);">预览急诊提示</button>
+          </div>
+
+          <div class="red-banner" id="red-banner">
+            <i data-lucide="alert-circle" class="icon" style="margin-top:2px;"></i>
+            <div><strong>检测到高危症状信号，请立即前往急诊分诊台</strong><br />已暂停常规追问；如伴随胸痛、呼吸困难或意识改变，请立即求助或拨打 120。</div>
+          </div>
+
+          <div id="chat-list">
+            <div class="msg-block msg-patient">
+              <div class="meta" style="margin-bottom:4px;">患者 · 10:12</div>
+              前臂外侧起了一片小红疹，有点痒，昨天下午开始的。上传了患处照片和前几天的血常规。
+            </div>
+
+            <div class="msg-block msg-ai">
+              <div class="meta" style="margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span>MedMind · 已加载皮肤科要点</span>
+                <span class="pill pill-ok">图片清晰</span>
+              </div>
+              <div>为方便医生提前了解情况，请先补充：发病前是否接触过新的物品或食物？</div>
+              <div class="opt-grid" id="followup-opts">
+                <button type="button" class="opt-btn selected"><span>更换洗衣液</span><i data-lucide="check" class="icon-sm"></i></button>
+                <button type="button" class="opt-btn"><span>海鲜或新食物</span></button>
+                <button type="button" class="opt-btn"><span>近期服用新药</span></button>
+                <button type="button" class="opt-btn"><span>无明显新接触</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-card" style="padding:14px 16px;">
+            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" data-toast="演示：上传体表照后仅作客观视觉描述"><i data-lucide="camera" class="icon-sm"></i>患处照片</button>
+              <button type="button" class="btn btn-sm" data-toast="演示：上传化验单后提取指标与参考范围"><i data-lucide="file-scan" class="icon-sm"></i>化验 / 检查单</button>
+              <span class="meta" style="margin-left:auto;align-self:center;">外发前自动脱敏</span>
+            </div>
+            <form id="chat-form" style="display:flex;gap:8px;">
+              <input class="input" id="chat-in" placeholder="继续补充过敏史、既往史或其他症状…" />
+              <button type="submit" class="btn btn-sunlight">发送</button>
+            </form>
+          </div>
+        </div>
+
+        <aside class="sand-card" style="display:flex;flex-direction:column;gap:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>已采集信息</strong>
+            <span class="pill pill-ok"><span class="dot dot-ok"></span>常规 GREEN</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:13.5px;">
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--sand-200);padding-bottom:8px;"><span class="muted">部位</span><span>前臂外侧</span></div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--sand-200);padding-bottom:8px;"><span class="muted">症状</span><span>红疹伴瘙痒</span></div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--sand-200);padding-bottom:8px;"><span class="muted">时长</span><span>约 1 天</span></div>
+            <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--sand-200);padding-bottom:8px;"><span class="muted">可疑诱因</span><span id="slot-tr">更换洗衣液</span></div>
+            <div style="display:flex;justify-content:space-between;"><span class="muted">药物过敏史</span><span class="pill pill-warn">待补充</span></div>
+          </div>
+          <div class="meta" style="border-top:1px solid var(--sand-200);padding-top:12px;">
+            已上传：forearm_01.jpg（清晰）、blood_test.jpg（提取 3 项）。本工具不提供诊断或用药建议。
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 05 准备清单 ================= -->
+  <section class="page" id="page-p-summary">
+    <header class="app-topbar">
+      <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+      <nav class="app-nav">
+        <button data-go="p-home">我的记录</button>
+        <button data-go="p-intake">预问诊</button>
+        <button class="active" data-go="p-summary">准备清单</button>
+      </nav>
+      <button class="btn btn-sm hide-xs" data-toast="演示：支持导出打印">导出</button>
+    </header>
+
+    <div class="wrap-md" style="max-width:760px;">
+      <div class="surface-card" style="padding:32px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;">
+          <div>
+            <div class="meta mono">YM-1012 · 皮肤科</div>
+            <h1 style="font-size:26px;font-weight:400;letter-spacing:-0.02em;margin:4px 0 0;">前臂外侧红疹伴瘙痒 1 天</h1>
+          </div>
+          <span class="pill pill-ok"><span class="dot dot-ok"></span>常规候诊</span>
+        </div>
+
+        <div class="sand-card" style="margin-bottom:16px;">
+          <strong style="display:block;margin-bottom:8px;">病情时间线</strong>
+          <div style="font-size:14px;display:flex;flex-direction:column;gap:6px;">
+            <div><span class="muted">发作前 2 天：</span>更换新的洗衣液产品</div>
+            <div><span class="muted">昨天下午：</span>前臂外侧局部红疹伴瘙痒</div>
+            <div><span class="muted">今天 10:12：</span>上传照片 1 张与近期血常规，否认发热及喘憋</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <strong style="display:block;margin-bottom:8px;">建议携带与询问医生</strong>
+          <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.85;color:var(--bark-600);">
+            <li>血常规原件或电子报告（嗜酸性粒细胞百分比 7.8%）</li>
+            <li>近期更换的洗衣液成分表照片</li>
+            <li>可询问医生：是否需要斑贴或过敏原筛查？日常清洁需要注意什么？</li>
+          </ul>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--sand-200);padding-top:16px;flex-wrap:wrap;gap:10px;">
+          <span class="meta">已同步至皮肤科待诊队列</span>
+          <button class="btn btn-bark btn-sm" data-go="d-workbench">预览医生端</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 06 医生接诊队列 ================= -->
+  <section class="page" id="page-d-queue">
+    <div class="doc-shell">
+      <aside class="doc-side">
+        <div>
+          <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+          <div class="doc-nav">
+            <button class="active" data-go="d-queue"><span class="l"><i data-lucide="inbox" class="icon-sm"></i>接诊队列</span><span class="tabular">4</span></button>
+            <button data-go="d-workbench"><span class="l"><i data-lucide="file-text" class="icon-sm"></i>双栏工作台</span></button>
+            <button data-go="d-skills"><span class="l"><i data-lucide="book-open" class="icon-sm"></i>科室规范</span><span class="tabular">6</span></button>
+            <button data-go="s-providers"><span class="l"><i data-lucide="sliders-horizontal" class="icon-sm"></i>模型网关</span></button>
+            <button data-go="s-trace"><span class="l"><i data-lucide="activity" class="icon-sm"></i>执行轨迹</span></button>
+          </div>
+        </div>
+        <div class="doc-side-foot meta">
+          <span>值班医师</span><button class="btn btn-ghost btn-sm" data-go="auth">退出</button>
+        </div>
+      </aside>
+
+      <main class="doc-main">
+        <h1 style="font-size:28px;font-weight:400;letter-spacing:-0.03em;margin:0 0 18px;">接诊队列</h1>
+        <div class="metrics-trio" style="margin-bottom:20px;">
+          <div class="trio-card" style="padding:18px 20px;"><div class="trio-num tabular" style="font-size:32px;">4</div><div class="trio-lbl">待审核记录</div></div>
+          <div class="trio-card sun" style="padding:18px 20px;"><div class="trio-num tabular" style="font-size:32px;">1</div><div class="trio-lbl">急危红旗</div></div>
+          <div class="trio-card" style="padding:18px 20px;"><div class="trio-num tabular" style="font-size:32px;">12</div><div class="trio-lbl">今日已签署</div></div>
+        </div>
+
+        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;" id="q-filters">
+          <button class="btn btn-bark btn-sm" data-lvl="ALL">全部</button>
+          <button class="btn btn-sm" data-lvl="RED">急危红旗</button>
+          <button class="btn btn-sm" data-lvl="YELLOW">优先关注</button>
+          <button class="btn btn-sm" data-lvl="GREEN">常规候诊</button>
+        </div>
+
+        <div class="surface-card" style="padding:6px 0;">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>编号</th><th>患者</th><th>科室</th><th>分诊级别</th><th>主诉摘要</th><th>附件</th><th>时间</th></tr></thead>
+              <tbody id="q-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ================= 07 医生双栏工作台 ================= -->
+  <section class="page" id="page-d-workbench">
+    <div class="doc-shell">
+      <aside class="doc-side">
+        <div>
+          <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+          <div class="doc-nav">
+            <button data-go="d-queue"><span class="l"><i data-lucide="inbox" class="icon-sm"></i>接诊队列</span><span class="tabular">4</span></button>
+            <button class="active" data-go="d-workbench"><span class="l"><i data-lucide="file-text" class="icon-sm"></i>双栏工作台</span></button>
+            <button data-go="d-skills"><span class="l"><i data-lucide="book-open" class="icon-sm"></i>科室规范</span><span class="tabular">6</span></button>
+            <button data-go="s-providers"><span class="l"><i data-lucide="sliders-horizontal" class="icon-sm"></i>模型网关</span></button>
+            <button data-go="s-trace"><span class="l"><i data-lucide="activity" class="icon-sm"></i>执行轨迹</span></button>
+          </div>
+        </div>
+        <div class="doc-side-foot meta">
+          <span>值班医师</span><button class="btn btn-ghost btn-sm" data-go="auth">退出</button>
+        </div>
+      </aside>
+
+      <main class="doc-main">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" data-go="d-queue"><i data-lucide="arrow-left" class="icon-sm"></i>返回队列</button>
+            <strong id="wb-name" style="font-size:18px;">林女士（脱敏）</strong>
+            <span class="mono meta" id="wb-id">YM-1012</span>
+            <span class="pill pill-ok" id="wb-pill"><span class="dot dot-ok"></span>常规候诊</span>
+          </div>
+          <span class="pill pill-warn">过敏史：待确认</span>
+        </div>
+
+        <div class="switchblade wb-m-tabs" id="wb-mtabs" style="width:100%;">
+          <button class="sb-btn active" style="flex:1;" data-pane="r">SOAP 记录</button>
+          <button class="sb-btn" style="flex:1;" data-pane="l">原始证据</button>
+        </div>
+
+        <div class="wb-split">
+          <div id="wb-l" class="wb-hide">
+            <div class="meta" style="margin-bottom:10px;">原始对话、图像观察与化验单提取</div>
+            <div id="wb-ev"></div>
+          </div>
+
+          <div id="wb-r" class="surface-card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;">
+              <strong style="font-size:16px;">SOAP 预问诊草稿</strong>
+              <span class="meta">点击引用编号定位原文</span>
+            </div>
+            <div id="wb-soap"></div>
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--sand-100);">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                <strong style="font-size:13.5px;">P · 医疗建议（Plan）</strong>
+                <span class="pill pill-sun">留白 · 仅医生填写</span>
+              </div>
+              <textarea class="textarea" id="wb-plan" rows="3" placeholder="填写检查、诊断及处置建议…"></textarea>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+              <button class="btn btn-sm" data-toast="已标记待核实">标记待核实</button>
+              <button class="btn btn-bark btn-sm" id="wb-sign">审核并签署</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ================= 08 科室规范 ================= -->
+  <section class="page" id="page-d-skills">
+    <div class="doc-shell">
+      <aside class="doc-side">
+        <div>
+          <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+          <div class="doc-nav">
+            <button data-go="d-queue"><span class="l"><i data-lucide="inbox" class="icon-sm"></i>接诊队列</span><span class="tabular">4</span></button>
+            <button data-go="d-workbench"><span class="l"><i data-lucide="file-text" class="icon-sm"></i>双栏工作台</span></button>
+            <button class="active" data-go="d-skills"><span class="l"><i data-lucide="book-open" class="icon-sm"></i>科室规范</span><span class="tabular">6</span></button>
+            <button data-go="s-providers"><span class="l"><i data-lucide="sliders-horizontal" class="icon-sm"></i>模型网关</span></button>
+            <button data-go="s-trace"><span class="l"><i data-lucide="activity" class="icon-sm"></i>执行轨迹</span></button>
+          </div>
+        </div>
+        <div class="doc-side-foot meta">
+          <span>值班医师</span><button class="btn btn-ghost btn-sm" data-go="auth">退出</button>
+        </div>
+      </aside>
+
+      <main class="doc-main">
+        <h1 style="font-size:28px;font-weight:400;letter-spacing:-0.03em;margin:0 0 18px;">科室规范（SKILL.md）</h1>
+        <div class="split-panel">
+          <div class="split-rail" id="sk-rail"></div>
+          <div class="split-body" id="sk-body"></div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ================= 09 模型网关 ================= -->
+  <section class="page" id="page-s-providers">
+    <div class="doc-shell">
+      <aside class="doc-side">
+        <div>
+          <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+          <div class="doc-nav">
+            <button data-go="d-queue"><span class="l"><i data-lucide="inbox" class="icon-sm"></i>接诊队列</span><span class="tabular">4</span></button>
+            <button data-go="d-workbench"><span class="l"><i data-lucide="file-text" class="icon-sm"></i>双栏工作台</span></button>
+            <button data-go="d-skills"><span class="l"><i data-lucide="book-open" class="icon-sm"></i>科室规范</span><span class="tabular">6</span></button>
+            <button class="active" data-go="s-providers"><span class="l"><i data-lucide="sliders-horizontal" class="icon-sm"></i>模型网关</span></button>
+            <button data-go="s-trace"><span class="l"><i data-lucide="activity" class="icon-sm"></i>执行轨迹</span></button>
+          </div>
+        </div>
+        <div class="doc-side-foot meta">
+          <span>系统设置</span><button class="btn btn-ghost btn-sm" data-go="auth">退出</button>
+        </div>
+      </aside>
+
+      <main class="doc-main">
+        <h1 style="font-size:28px;font-weight:400;letter-spacing:-0.03em;margin:0 0 18px;">模型服务商配置</h1>
+        <div class="split-panel">
+          <div class="split-rail" id="pv-rail"></div>
+          <div class="split-body" id="pv-body"></div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ================= 10 执行轨迹 ================= -->
+  <section class="page" id="page-s-trace">
+    <div class="doc-shell">
+      <aside class="doc-side">
+        <div>
+          <button class="brand" data-go="landing"><i data-lucide="heart-pulse" class="brand-mark"></i>MedMind</button>
+          <div class="doc-nav">
+            <button data-go="d-queue"><span class="l"><i data-lucide="inbox" class="icon-sm"></i>接诊队列</span><span class="tabular">4</span></button>
+            <button data-go="d-workbench"><span class="l"><i data-lucide="file-text" class="icon-sm"></i>双栏工作台</span></button>
+            <button data-go="d-skills"><span class="l"><i data-lucide="book-open" class="icon-sm"></i>科室规范</span><span class="tabular">6</span></button>
+            <button data-go="s-providers"><span class="l"><i data-lucide="sliders-horizontal" class="icon-sm"></i>模型网关</span></button>
+            <button class="active" data-go="s-trace"><span class="l"><i data-lucide="activity" class="icon-sm"></i>执行轨迹</span></button>
+          </div>
+        </div>
+        <div class="doc-side-foot meta">
+          <span>系统观测</span><button class="btn btn-ghost btn-sm" data-go="auth">退出</button>
+        </div>
+      </aside>
+
+      <main class="doc-main">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px;flex-wrap:wrap;gap:8px;">
+          <h1 style="font-size:28px;font-weight:400;letter-spacing:-0.03em;margin:0;">执行轨迹</h1>
+          <span class="mono meta">req_8f21a · 1.84s</span>
+        </div>
+        <div class="surface-card" style="padding:6px 0;">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>步骤</th><th>节点</th><th>状态</th><th>耗时</th><th>说明</th></tr></thead>
+              <tbody id="tr-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <div class="picker-menu" id="picker-menu"></div>
+  <div class="toast" id="toast"><span id="toast-msg"></span></div>
+
+  <script>
+    const DEPTS = [
+      { n: '皮肤科', d: '皮疹、红斑、瘙痒、皮肤肿块' },
+      { n: '呼吸内科', d: '咳嗽、咳痰、发热、呼吸闷喘' },
+      { n: '消化内科', d: '腹痛、反酸、恶心、腹泻便秘' },
+      { n: '儿科', d: '儿童发热、咳嗽、皮疹、喂养问题' },
+      { n: '耳鼻喉科', d: '咽喉痛、鼻塞、耳鸣、声音嘶哑' },
+      { n: '心内科', d: '胸闷、心悸、血压波动、胸痛核查' }
+    ];
+
+    const HERO_TABS = {
+      info: '已收集：皮肤科 · 前臂外侧 · 起病 1 天 · 更换洗衣液 · 药物过敏史待补充',
+      chat: '「前臂外侧起了一片小红疹，有点痒，昨天下午开始的。」',
+      soap: 'S：前臂外侧红疹伴瘙痒 1 天 [1]；O：局部红斑丘疹，边界较清 [图1]；P：留白待医生填写',
+      prep: '建议携带血常规报告与洗衣液成分表照片，进诊室可询问是否需要过敏原筛查。'
+    };
+
+    const CASES = [
+      {
+        id: 'YM-1015', name: '周先生（脱敏）', dept: '心内科', lvl: 'RED', lbl: '急危红旗', sum: '突发压榨性胸痛伴喘憋冷汗 15 分钟', att: '—', time: '10:15',
+        evs: [{ id: '1', k: '患者原话 · 10:15', t: '刚才突然胸口发紧压着疼，喘不上气冒冷汗，十五分钟了。' }],
+        soap: [{ s: 'S · 主观主诉', items: [{ t: '突发压榨性胸痛伴呼吸困难与冷汗 15 分钟。', r: '1' }] }, { s: 'A · 风险关注', items: [{ t: '命中急危红旗规则，已暂停常规追问并提示急诊。', r: '1' }] }]
+      },
+      {
+        id: 'YM-1014', name: '陈先生（脱敏）', dept: '呼吸内科', lvl: 'YELLOW', lbl: '优先关注', sum: '干咳伴低热 4 天，夜间加重', att: '—', time: '10:08',
+        evs: [{ id: '1', k: '患者原话 · 10:08', t: '咳嗽四天了，晚上躺下咳得厉害，体温 37.9℃。' }, { id: '2', k: '追问回答 · 10:09', t: '没有胸痛和呼吸困难，既往有季节性鼻炎。' }],
+        soap: [{ s: 'S · 主观主诉', items: [{ t: '干咳 4 天伴低热 37.9℃，夜间平卧加重。', r: '1' }, { t: '否认胸痛与呼吸困难；既往季节性鼻炎史。', r: '2' }] }, { s: 'O · 客观检查', items: [{ t: '未上传影像或化验单。', r: 'miss', m: true }] }]
+      },
+      {
+        id: 'YM-1012', name: '林女士（脱敏）', dept: '皮肤科', lvl: 'GREEN', lbl: '常规候诊', sum: '前臂外侧红疹伴瘙痒 1 天', att: '图1 · 单1', time: '10:12',
+        evs: [
+          { id: '1', k: '患者原话 · 10:12', t: '前臂外侧起了一片小红疹，有点痒，昨天下午开始的。' },
+          { id: '2', k: '追问回答 · 10:13', t: '前两天刚换了洗衣液；没有发热、喘憋或皮疹快速扩散。' },
+          { id: '图1', k: '体表照片 · 清晰', t: 'forearm_01.jpg：前臂外侧局部红斑丘疹分布，边界较清，未见明显渗出。' },
+          { id: '单1', k: '化验单提取 · blood_test.jpg', rows: [{ n: '嗜酸性粒细胞%', v: '7.8%', ref: '0.4–8.0%', f: '偏高临界', w: true }, { n: '白细胞计数', v: '6.4×10⁹/L', ref: '3.5–9.5', f: '正常' }, { n: 'C 反应蛋白', v: '2.1 mg/L', ref: '0–8.0', f: '正常' }] }
+        ],
+        soap: [
+          { s: 'S · 主观主诉', items: [{ t: '前臂外侧红疹伴瘙痒，起病约 1 天。', r: '1' }, { t: '发作前更换洗衣液，否认发热及喘憋。', r: '2' }, { t: '药物过敏史未提供，建议面诊补充。', r: 'miss', m: true }] },
+          { s: 'O · 客观观察与检查', items: [{ t: '体表观察：局部红斑丘疹，边界较清，无明显渗出。', r: '图1' }, { t: '化验摘录：嗜酸性粒细胞% 7.8%（接近参考上限）。', r: '单1' }] },
+          { s: 'A · 风险关注与科室核查', items: [{ t: '未命中急危红旗；拟挂科室「皮肤科」与主诉匹配。', r: '2' }, { t: '建议结合接触史评估刺激或过敏方向（非诊断）。', r: '单1' }] }
+        ]
+      },
+      {
+        id: 'YM-1009', name: '许女士（脱敏）', dept: '消化内科', lvl: 'GREEN', lbl: '常规候诊', sum: '餐后上腹胀满 3 天，偶有反酸', att: '—', time: '09:56',
+        evs: [{ id: '1', k: '患者原话 · 09:56', t: '三天吃完饭胃上面有点胀，偶尔反酸，没有黑便发烧。' }],
+        soap: [{ s: 'S · 主观主诉', items: [{ t: '餐后上腹胀满 3 天伴反酸，否认黑便与发热。', r: '1' }] }]
+      }
+    ];
+
+    const SKILLS = [
+      { n: '皮肤科', f: 'skills/dermatology/SKILL.md', q: ['发病部位、形态与是否扩散', '近期新接触物、食物或药物', '是否伴随发热或黏膜受累'], r: ['全身快速扩散皮疹伴喘憋', '高热伴皮肤瘀点瘀斑或脱皮'], b: ['眼周红肿伴视力变化 → 眼科', '外伤出血 → 急诊/骨科'] },
+      { n: '呼吸内科', f: 'skills/respiratory/SKILL.md', q: ['咳嗽性质与持续时间', '体温峰值与昼夜变化', '哮喘/慢阻肺/鼻炎病史'], r: ['突发呼吸困难、口唇发绀', '咯血或持续高热伴精神萎靡'], b: ['压榨性胸痛伴冷汗 → 心内/急诊', '纯咽痛无咳嗽 → 耳鼻喉科'] },
+      { n: '消化内科', f: 'skills/gastroenterology/SKILL.md', q: ['腹痛部位与进食关系', '呕吐、腹泻或大便颜色变化', '近期饮食与药物史'], r: ['呕血、黑便或剧烈腹痛', '高热寒战伴明显黄染'], b: ['育龄下腹剧痛 → 妇科/急诊'] },
+      { n: '儿科', f: 'skills/pediatrics/SKILL.md', q: ['年龄体重与精神反应', '发热时长与体温最高值', '是否伴皮疹或抽搐'], r: ['高热伴抽搐或嗜睡', '呼吸急促或口周发青'], b: ['外伤或误服异物 → 急诊优先'] },
+      { n: '耳鼻喉科', f: 'skills/ent/SKILL.md', q: ['单侧或双侧与持续时长', '是否伴听力下降或眩晕', '用声负荷与过敏史'], r: ['咽喉肿胀伴呼吸吞咽困难', '鼻出血持续不止'], b: ['突发眩晕伴肢体无力 → 急诊'] },
+      { n: '心内科', f: 'skills/cardiology/SKILL.md', q: ['胸闷心悸诱因与时长', '高血压糖尿病及用药史', '是否伴放射痛或出汗'], r: ['压榨性胸痛超 10 分钟伴冷汗', '突发晕厥或明显喘憋'], b: ['纯餐后烧心 → 消化内科'] }
+    ];
+
+    const PROVS = [
+      { id: 'glm', n: '智谱 GLM', st: 'ok', key: '••••••••••••••••••9f2a', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4.1v-thinking-flash', models: ['glm-4.1v-thinking-flash', 'glm-4v-flash', 'glm-4-flash'], en: true, rd: true, note: '默认主模型（视觉 + 文本），支持读取本地环境变量。' },
+      { id: 'deepseek', n: 'DeepSeek', st: 'ok', key: '••••••••••••••••••3c18', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'], en: true, rd: true, note: '备用纯文本模型，主模型异常时自动切换。' },
+      { id: 'ollama', n: '本地 Ollama', st: 'warn', key: 'ollama', base: 'http://localhost:11434/v1', model: 'qwen2.5:7b', models: ['qwen2.5:7b', 'qwen2.5-vl:7b'], en: false, rd: false, note: '本地离线推理兜底。' },
+      { id: 'vllm', n: '本地 vLLM', st: 'muted', key: 'EMPTY', base: 'http://localhost:8000/v1', model: 'mediguard-mini-3b', models: ['mediguard-mini-3b'], en: false, rd: false, note: '预留用于项目二微调模型回接对比。' }
+    ];
+
+    const TRACES = [
+      { s: '01', n: 'privacy_redact', st: '已脱敏', p: 'pill-ok', ms: '2 ms', d: '遮蔽姓名、手机号与身份证号' },
+      { s: '02', n: 'check_red_flags', st: '未命中', p: 'pill-ok', ms: '4 ms', d: '急危规则核查，级别 GREEN' },
+      { s: '03', n: 'lookup_dept_skill', st: '已加载', p: 'pill-sand', ms: '6 ms', d: '读取 skills/dermatology/SKILL.md' },
+      { s: '04', n: 'inspect_image', st: '完成', p: 'pill-ok', ms: '620 ms', d: 'forearm_01.jpg 客观视觉描述' },
+      { s: '05', n: 'parse_lab_report', st: '提示异常', p: 'pill-warn', ms: '510 ms', d: '提取 3 项指标，1 项偏高临界' },
+      { s: '06', n: 'verify_draft', st: '通过', p: 'pill-ok', ms: '698 ms', d: '无编造、无诊断/处方词、Plan 留白' }
+    ];
+
+    let curCase = 'YM-1012', curFilter = 'ALL', curSkill = '皮肤科', curProv = 'glm', showKey = false, tmr = null;
+    const icons = () => window.lucide && window.lucide.createIcons();
+    const toast = m => { const el = document.getElementById('toast'); document.getElementById('toast-msg').textContent = m; el.classList.add('show'); clearTimeout(tmr); tmr = setTimeout(() => el.classList.remove('show'), 2500); };
+
+    function go(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${id}`));
+      document.querySelectorAll('.proto-link').forEach(b => b.classList.toggle('active', b.dataset.go === id));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      history.replaceState(null, '', `#${id}`);
+      icons();
+    }
+
+    document.addEventListener('click', e => {
+      const g = e.target.closest('[data-go]');
+      if (g) { if (g.dataset.case) { curCase = g.dataset.case; renderWB(); } go(g.dataset.go); return; }
+      const t = e.target.closest('[data-toast]');
+      if (t) toast(t.dataset.toast);
+      if (!e.target.closest('#picker-menu') && !e.target.closest('.picker-trigger')) closePicker();
+    });
+
+    const pMenu = document.getElementById('picker-menu'); let pCb = null;
+    function openPicker(el, opts, cur, cb) {
+      const r = el.getBoundingClientRect();
+      pMenu.innerHTML = opts.map(o => `<button type="button" class="picker-opt ${o === cur ? 'selected' : ''}" data-v="${o}"><span>${o}</span>${o === cur ? '<i data-lucide="check" class="icon-sm"></i>' : ''}</button>`).join('');
+      pMenu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - 220)}px`;
+      pMenu.style.left = `${Math.min(r.left, window.innerWidth - 172)}px`;
+      pMenu.style.minWidth = `${Math.max(r.width, 150)}px`;
+      pMenu.classList.add('open'); pCb = cb; icons();
+    }
+    const closePicker = () => { pMenu.classList.remove('open'); pCb = null; };
+    pMenu.addEventListener('click', e => { const o = e.target.closest('.picker-opt'); if (!o) return; pCb && pCb(o.dataset.v); closePicker(); });
+    document.addEventListener('keydown', e => e.key === 'Escape' && closePicker());
+
+    // Hero tabs
+    document.querySelectorAll('#hero-stage-tabs .stage-tab').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('#hero-stage-tabs .stage-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('hero-stage-text').textContent = HERO_TABS[b.dataset.st];
+    }));
+    document.querySelectorAll('#hero-switchblade .sb-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('#hero-switchblade .sb-btn').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('hero-stage-text').textContent = b.dataset.sb === 'evidence' ? '嗜酸性粒细胞% 7.8%（参考 0.4–8.0%）· 来源：[单1] 血常规报告' : HERO_TABS.chat;
+    }));
+
+    // Auth
+    document.querySelectorAll('#auth-role .sb-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('#auth-role .sb-btn').forEach(x => x.classList.toggle('active', x === b));
+      const d = b.dataset.role === 'doctor';
+      document.getElementById('auth-id-lbl').textContent = d ? '医生工号' : '手机号';
+      document.getElementById('auth-id-in').placeholder = d ? '例如：D-2041' : '请输入 11 位手机号';
+    }));
+    document.getElementById('auth-form').addEventListener('submit', e => {
+      e.preventDefault();
+      go(document.querySelector('#auth-role .sb-btn.active').dataset.role === 'doctor' ? 'd-queue' : 'p-home');
+    });
+
+    // Patient Home & Intake
+    document.getElementById('p-dept-grid').innerHTML = DEPTS.map(d => `<button type="button" class="dept-card" data-go="p-intake"><strong><span>${d.n}</span><i data-lucide="chevron-right" class="icon-sm"></i></strong><span>${d.d}</span></button>`).join('');
+    document.getElementById('dept-picker').addEventListener('click', function () {
+      const l = document.getElementById('dept-val');
+      openPicker(this, DEPTS.map(x => x.n), l.textContent, v => { l.textContent = v; toast(`已切换为「${v}」，将按需加载 SKILL.md`); });
+    });
+    document.getElementById('btn-redflag').addEventListener('click', () => document.getElementById('red-banner').classList.toggle('show'));
+    document.querySelectorAll('#followup-opts .opt-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('#followup-opts .opt-btn').forEach(x => { x.classList.toggle('selected', x === b); const s = x.querySelector('svg'); s && s.remove(); });
+      b.insertAdjacentHTML('beforeend', '<i data-lucide="check" class="icon-sm"></i>');
+      document.getElementById('slot-tr').textContent = b.querySelector('span').textContent;
+      icons();
+    }));
+    document.getElementById('chat-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('chat-in'); if (!inp.value.trim()) return;
+      const d = document.createElement('div'); d.className = 'msg-block msg-patient'; d.textContent = inp.value.trim();
+      document.getElementById('chat-list').appendChild(d); inp.value = ''; toast('已记录补充（演示模式）');
+    });
+
+    // Doctor Queue
+    function renderQ() {
+      document.getElementById('q-tbody').innerHTML = CASES.filter(c => curFilter === 'ALL' || c.lvl === curFilter).map(c => {
+        const pc = c.lvl === 'RED' ? 'pill-crit' : c.lvl === 'YELLOW' ? 'pill-warn' : 'pill-ok';
+        const dc = c.lvl === 'RED' ? 'dot-crit' : c.lvl === 'YELLOW' ? 'dot-warn' : 'dot-ok';
+        return `<tr data-go="d-workbench" data-case="${c.id}"><td class="mono meta">${c.id}</td><td style="font-weight:500;">${c.name}</td><td>${c.dept}</td><td><span class="pill ${pc}"><span class="dot ${dc}"></span>${c.lbl}</span></td><td>${c.sum}</td><td class="meta">${c.att}</td><td class="tabular meta">${c.time}</td></tr>`;
+      }).join('');
+    }
+    document.querySelectorAll('#q-filters button').forEach(b => b.addEventListener('click', () => {
+      curFilter = b.dataset.lvl;
+      document.querySelectorAll('#q-filters button').forEach(x => x.classList.toggle('btn-bark', x === b));
+      renderQ();
+    }));
+
+    // Doctor Workbench
+    function renderWB() {
+      const c = CASES.find(x => x.id === curCase) || CASES[2];
+      document.getElementById('wb-name').textContent = c.name;
+      document.getElementById('wb-id').textContent = c.id;
+      const p = document.getElementById('wb-pill');
+      p.className = `pill ${c.lvl === 'RED' ? 'pill-crit' : c.lvl === 'YELLOW' ? 'pill-warn' : 'pill-ok'}`;
+      p.innerHTML = `<span class="dot ${c.lvl === 'RED' ? 'dot-crit' : c.lvl === 'YELLOW' ? 'dot-warn' : 'dot-ok'}"></span>${c.lbl}`;
+
+      document.getElementById('wb-ev').innerHTML = c.evs.map(ev => ev.rows ? `
+        <div class="ev-card" data-ev="${ev.id}">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span class="ev-tag">${ev.id}</span><span class="meta">${ev.k}</span></div>
+          <table class="data-table" style="font-size:12.5px;"><thead><tr><th>项目</th><th>结果</th><th>参考</th><th>状态</th></tr></thead>
+          <tbody>${ev.rows.map(r => `<tr style="cursor:default"><td>${r.n}</td><td class="tabular" style="font-weight:600">${r.v}</td><td class="tabular meta">${r.ref}</td><td><span class="pill ${r.w ? 'pill-warn' : 'pill-ok'}">${r.f}</span></td></tr>`).join('')}</tbody></table>
+        </div>` : `
+        <div class="ev-card" data-ev="${ev.id}">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span class="ev-tag">${ev.id}</span><span class="meta">${ev.k}</span></div>
+          <div style="font-size:13.5px;line-height:1.6;">${ev.t}</div>
+        </div>`).join('');
+
+      const sEl = document.getElementById('wb-soap');
+      sEl.innerHTML = c.soap.map(sec => `<div style="margin-bottom:14px;"><div class="meta" style="font-weight:600;margin-bottom:6px;">${sec.s}</div>${sec.items.map(it => `<div class="soap-row" data-r="${it.r}">${it.t}<span class="cite ${it.m ? 'miss' : ''}">${it.m ? '待核实' : it.r}</span></div>`).join('')}</div>`).join('');
+      sEl.querySelectorAll('.soap-row').forEach(r => r.addEventListener('click', () => {
+        sEl.querySelectorAll('.soap-row').forEach(x => x.classList.toggle('active', x === r));
+        document.querySelectorAll('#wb-ev .hl').forEach(x => x.classList.remove('hl'));
+        if (r.dataset.r === 'miss') { toast('原始记录未提及，需医生面诊补充'); return; }
+        const t = document.querySelector(`#wb-ev [data-ev="${r.dataset.r}"]`);
+        if (t) { t.classList.add('hl'); if (window.innerWidth < 1024) setWBPane('l'); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }));
+    }
+    function setWBPane(w) {
+      document.querySelectorAll('#wb-mtabs .sb-btn').forEach(b => b.classList.toggle('active', b.dataset.pane === w));
+      document.getElementById('wb-l').classList.toggle('wb-hide', w !== 'l');
+      document.getElementById('wb-r').classList.toggle('wb-hide', w !== 'r');
+    }
+    document.querySelectorAll('#wb-mtabs .sb-btn').forEach(b => b.addEventListener('click', () => setWBPane(b.dataset.pane)));
+    document.getElementById('wb-sign').addEventListener('click', () => {
+      if (!document.getElementById('wb-plan').value.trim()) { toast('请先填写 Plan 医疗建议'); document.getElementById('wb-plan').focus(); return; }
+      toast('已审核并签署（演示）');
+    });
+
+    // Skills & Providers & Trace
+    function renderSK() {
+      document.getElementById('sk-rail').innerHTML = SKILLS.map(s => `<button class="rail-btn ${s.n === curSkill ? 'active' : ''}" data-s="${s.n}">${s.n}</button>`).join('');
+      document.querySelectorAll('#sk-rail .rail-btn').forEach(b => b.addEventListener('click', () => { curSkill = b.dataset.s; renderSK(); }));
+      const s = SKILLS.find(x => x.n === curSkill);
+      document.getElementById('sk-body').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;"><strong style="font-size:18px;">${s.n}</strong><span class="mono meta">${s.f}</span></div>
+        <div class="sand-card"><strong>优先追问要点</strong><ul style="margin:6px 0 0;padding-left:18px;">${s.q.map(i => `<li>${i}</li>`).join('')}</ul></div>
+        <div class="sand-card" style="background:var(--crit-bg);color:var(--crit-text);"><strong>急危规则（命中升级 RED）</strong><ul style="margin:6px 0 0;padding-left:18px;">${s.r.map(i => `<li>${i}</li>`).join('')}</ul></div>
+        <div class="sand-card"><strong>易混淆科室边界</strong><ul style="margin:6px 0 0;padding-left:18px;">${s.b.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+    }
+    function renderPV() {
+      document.getElementById('pv-rail').innerHTML = PROVS.map(p => `<button class="rail-btn ${p.id === curProv ? 'active' : ''}" data-p="${p.id}"><span class="dot ${p.st === 'ok' ? 'dot-ok' : p.st === 'warn' ? 'dot-warn' : 'dot-muted'}"></span>${p.n}</button>`).join('');
+      document.querySelectorAll('#pv-rail .rail-btn').forEach(b => b.addEventListener('click', () => { curProv = b.dataset.p; renderPV(); }));
+      const p = PROVS.find(x => x.id === curProv);
+      document.getElementById('pv-body').innerHTML = `
+        <div><strong style="font-size:18px;">${p.n}</strong><div class="meta" style="margin-top:2px;">${p.note}</div></div>
+        <div class="field"><label>API Key</label><div style="display:flex;gap:8px;"><input class="input" id="pv-k" type="${showKey ? 'text' : 'password'}" value="${p.key}" placeholder="留空回落环境变量" /><button type="button" class="btn btn-sm" id="pv-e">${showKey ? '隐藏' : '显示'}</button><button type="button" class="btn btn-sunlight btn-sm" id="pv-t">测试</button></div></div>
+        <div class="field"><label>接口地址</label><input class="input" id="pv-u" value="${p.base}" /></div>
+        <div class="field"><label>默认模型</label><button type="button" class="picker-trigger" id="pv-m" style="width:100%;"><span>${p.model}</span><i data-lucide="chevron-down" class="icon-sm"></i></button></div>
+        <div>
+          <div class="sw-row"><span>启用该服务商</span><button type="button" class="toggle ${p.en ? 'on' : ''}" id="pv-en"></button></div>
+          <div class="sw-row"><span>外发前自动脱敏姓名 / 手机 / 证件号</span><button type="button" class="toggle ${p.rd ? 'on' : ''}" id="pv-rd"></button></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;"><button type="button" class="btn btn-bark" id="pv-s">保存配置</button></div>`;
+      document.getElementById('pv-e').addEventListener('click', () => { p.key = document.getElementById('pv-k').value; showKey = !showKey; renderPV(); });
+      document.getElementById('pv-t').addEventListener('click', () => toast(`演示：使用当前输入框值检测 ${p.n} 连通`));
+      document.getElementById('pv-m').addEventListener('click', function () { openPicker(this, p.models, p.model, v => { p.model = v; renderPV(); }); });
+      document.getElementById('pv-en').addEventListener('click', () => { p.en = !p.en; renderPV(); });
+      document.getElementById('pv-rd').addEventListener('click', () => { p.rd = !p.rd; renderPV(); });
+      document.getElementById('pv-s').addEventListener('click', () => { p.key = document.getElementById('pv-k').value; p.base = document.getElementById('pv-u').value; toast(`已保存 ${p.n}（演示）`); });
+      icons();
+    }
+    document.getElementById('tr-body').innerHTML = TRACES.map(t => `<tr style="cursor:default;"><td class="mono meta">${t.s}</td><td class="mono">${t.n}</td><td><span class="pill ${t.p}">${t.st}</span></td><td class="tabular meta">${t.ms}</td><td class="muted">${t.d}</td></tr>`).join('');
+
+    renderQ(); renderWB(); renderSK(); renderPV();
+    const h = location.hash.replace('#', '');
+    if (h && document.getElementById(`page-${h}`)) go(h);
+    icons();
+  </script>
+</body>
+</html>
