@@ -736,15 +736,32 @@ class MedMindIntakeAgent:
             "10. urgency_check（L2 语义急危复核）：仅当患者正在经历危及生命的急症且未否定该症状时（如突发偏瘫/口角歪斜/言语不清、突发剧烈头痛伴呕吐、胸背撕裂或压榨样痛伴冷汗/气短、突然胸闷气短心慌、过敏或打针/吃药后喉头水肿/嗓子发紧/声音变哑/喘气费劲、反复大量吐血/咯血/黑便、孕期明显出血或腹痛、儿童高热惊厥/异物呛咳窒息、严重眼外伤/化学溅眼、摔伤或外伤后昏迷叫不醒、糖尿病烂苹果味呼吸深快等），将 level 设为 \"RED\" 并填简洁 title（≤16字）与建议 department；注意“没撞到头/没有过敏史/腿没肿/没发烧”等否定诱因或既往史的表述不得掩盖后半句突发危急症状！仅单纯否定症状本身且无其他急症、普通慢病/轻症一律设为 \"NONE\"。\n"
             f"11. 当前追问轮次 {cur_round}/{max_rounds}，"
             + (
-                "若科室核心槽位仍有明显缺失（见缺失清单），请返回 action=\"followup\" 并针对缺失项给出 1-2 个简洁追问；禁止重复询问已收集槽位（含原话已说出的时长、部位、年龄）。"
+                "若科室核心槽位仍有明显缺失（见缺失清单），请返回 action=\"followup\" 并针对缺失项给出 1-2 个简洁追问；"
+                "每条 followup_questions 必须提供 2~4 个简短可点击的 options 快捷选项，严禁返回空数组 []；"
+                "禁止重复询问已收集槽位（含原话已说出的时长、部位、年龄、发烧、有痰）。"
+                "禁止在 assistant_message 开头反复套用「好的，我明白了。为了更好地帮助您」等机械套话，请一句话先接住患者主诉再引导补充。"
                 if allow_followup
                 else "请直接返回 action=\"complete\"，基于已有证据合成完整简报与准备清单，未提及项标 missing=true。"
             )
         )
 
+        mismatch_hint = ""
+        if (
+            selected_dept
+            and state.get("matched_dept")
+            and state.get("matched_dept") != selected_dept
+            and state.get("skill_dept") != "通用预问诊"
+        ):
+            mismatch_hint = (
+                f"\n【挂科核查提示】患者拟挂「{selected_dept}」，但症状文本高度匹配「{state.get('matched_dept')}」。"
+                f"若确认明显不属于「{selected_dept}」，请将 department_match 设为 false、suggested_department 设为「{state.get('matched_dept')}」，"
+                f"直接温和提示改挂，严禁继续按「{selected_dept}」提问（例如不要问无关的排尿/眼部症状）！"
+            )
+
         user_prompt = (
             f"患者拟挂科室：{selected_dept or '未指定'}\n"
-            f"基于症状文本初步匹配的参考科室：{state.get('matched_dept') or state.get('skill_dept') or '未知'}\n"
+            f"基于症状文本初步匹配的参考科室：{state.get('matched_dept') or state.get('skill_dept') or '未知'}"
+            f"{mismatch_hint}\n"
             "注意：\n"
             "1. 儿童/宝宝/月龄患者的常见发热、咳嗽、腹泻、感冒均归属「儿科」，不要误判为成人呼吸内科/消化内科。\n"
             "2. 仅当成人患者症状明显不属于拟挂科室时，才将 department_match 设为 false 并给出正确 suggested_department。\n"
@@ -848,17 +865,26 @@ class MedMindIntakeAgent:
             FollowupQuestion(
                 slot=str(q.get("slot", "补充信息")),
                 question=str(q.get("question", "")),
-                options=[str(o) for o in (q.get("options") or [])][:4],
+                options=([str(o).strip() for o in (q.get("options") or []) if str(o).strip()][:4])
+                or self._infer_followup_options(str(q.get("slot", "")), str(q.get("question", ""))),
             ).model_dump()
             for q in raw_qs[:2]
             if isinstance(q, dict) and q.get("question")
         ]
+        # 若选项只有 1 个，也用兜底补全到 ≥2 个可点击项
+        for q in questions:
+            if len(q.get("options") or []) < 2:
+                q["options"] = self._infer_followup_options(str(q.get("slot", "")), str(q.get("question", "")))
         # 硬性去重拦截：过滤掉已填写、已追问槽位及已答事实的同义重复提问，杜绝无限重复追问死循环
         patient_raw_for_dedup = " ".join(
             e.content for e in evidences if e.kind in {"patient_text", "followup_answer"}
         )
         if questions:
             questions = self._filter_redundant_followups(questions, patient_raw_for_dedup, asked_slots, state.get("extracted_slots") or {})
+        if not dept_match and selected_dept and suggested and suggested != selected_dept:
+            # 已判定明显错科时，绝不沿用错误科室 SKILL.md 生成的离题问题（如婴儿咳嗽问尿频、脚气问眼睛）
+            questions = []
+            action = "complete"
         if not questions:
             if action == "followup":
                 state["assistant_message"] = "关键信息已基本收齐，已为您整理好预问诊简报与准备清单，供接诊医生结合面诊查体进一步评估。"
@@ -1137,9 +1163,16 @@ class MedMindIntakeAgent:
         elif not dept_match:
             state["followup_questions"] = []
             state["status"] = "DEPARTMENT_MISMATCH"
-            # 纠正小模型可能自相矛盾的提示语（例如 suggested=骨科 但正文仍说“符合神经内科”）
-            if selected_dept and selected_dept in state.get("assistant_message", "") and suggested not in state.get("assistant_message", ""):
-                state["assistant_message"] = f"根据您描述的主要症状，当前所选「{selected_dept}」可能不太对口，建议优先核查「{suggested}」或由导诊台确认。"
+            # 纠正模型可能自相矛盾或继续围绕错误器官提问的话术（例如建议皮肤科却问“眼睛是否不适”）
+            cur_msg = state.get("assistant_message", "")
+            if selected_dept and suggested and (
+                suggested not in cur_msg
+                or (selected_dept in cur_msg and "改挂" not in cur_msg and "建议前往" not in cur_msg)
+            ):
+                state["assistant_message"] = (
+                    f"根据您描述的主要症状，当前所选「{selected_dept}」可能不太对口，"
+                    f"建议改挂「{suggested}」后继续预问诊或由导诊台确认。"
+                )
             self._emit(state, "analyze_and_draft", "科室不匹配", t0, f"建议核查「{suggested}」。")
         else:
             state["followup_questions"] = []
@@ -1188,6 +1221,8 @@ class MedMindIntakeAgent:
         has_fever_info = bool(re.search(r"(发烧|发热|体温|没发烧|无发热|不发烧|3[789]\.\d|40)", txt))
         has_sputum_info = bool(re.search(r"(白痰|黄痰|黄绿痰|透明痰|无痰|没痰|干咳|有痰|痰中带血)", txt))
         has_discharge_info = bool(re.search(r"(白带|分泌物).{0,8}(黄|绿|白|豆腐渣|泡沫|异味|有味|臭|正常)", txt))
+        has_duration_info = bool(re.search(r"(?:\d+|[一二两三四五六七八九十半]+)\s*(?:天|周|星期|礼拜|个月|月|年|小时|钟头)(?:了|多|左右|前|以上|余)?", txt))
+        has_age_info = bool(re.search(r"(?:\d+|[一二两三四五六七八九十]+)\s*(?:岁|周岁|个月大|月龄|天大|零\d+个月)", txt))
         is_fishbone = bool(re.search(r"(鱼刺|骨头卡|卡喉|卡嗓子)", txt))
 
         for q in questions:
@@ -1206,12 +1241,50 @@ class MedMindIntakeAgent:
                 continue
             if has_discharge_info and re.search(r"(?:分泌物|白带).{0,8}(?:颜色|气味|异味)", q_text):
                 continue
+            if has_duration_info and re.search(r"(?:持续.{0,3}(?:多久|多长时间)|多久了|多长时间了|大约持续多长)", q_text) and not re.search(r"(每次|发作|频率)", q_text):
+                continue
+            if has_age_info and re.search(r"(?:年龄|多大|几岁)", q_text) and "体重" not in q_text:
+                continue
             if is_fishbone and "听力" in q_text:
                 continue
             if len(txt.strip()) >= 12 and re.search(r"请?(?:详细)?描述.*主要症状", q_text):
                 continue
             out.append(q)
         return out
+
+    @staticmethod
+    def _infer_followup_options(slot: str, question: str) -> list[str]:
+        """当模型漏填 options 时，基于槽位与问句语义确定性补全 3~4 个可点击快捷选项。"""
+        blob = f"{slot} {question}"
+        if any(k in blob for k in ("持续", "多久", "时长", "时间", "几天")):
+            return ["1~3 天", "4~7 天", "1 周~1 个月", "1 个月以上/反复"]
+        if any(k in blob for k in ("发热", "发烧", "体温")):
+            return ["无发热", "低热 (37.3~38℃)", "中度发热 (38.1~39℃)", "高热 (>39℃)"]
+        if any(k in blob for k in ("痰",)):
+            return ["无痰/干咳", "白痰", "黄/绿痰", "痰中带血丝"]
+        if any(k in blob for k in ("大便", "排便", "腹泻", "便血", "便秘")):
+            return ["大便正常", "稀便/水样", "干结/便秘", "带黏液或血"]
+        if any(k in blob for k in ("排尿", "血尿", "尿液")):
+            return ["无明显异常", "尿频/尿急/尿痛", "夜尿增多", "尿色异常/疑似血尿"]
+        if any(k in blob for k in ("部位", "位置", "哪里")):
+            return ["局部固定", "左侧为主", "右侧为主", "多处或放射痛"]
+        if any(k in blob for k in ("进食", "吃饭", "饭前", "饭后")):
+            return ["饭前加重", "饭后加重", "空腹/夜间明显", "与进食无明显关系"]
+        if any(k in blob for k in ("程度", "严重", "评分", "加重")):
+            return ["轻度可忍", "中度影响生活", "明显加重", "时轻时重"]
+        if any(k in blob for k in ("已用药", "用药", "检查", "治疗")):
+            return ["暂未用药/检查", "已自行用药未缓解", "已就诊并检查", "用药后有所好转"]
+        if any(k in blob for k in ("过敏",)):
+            return ["否认过敏史", "药物过敏", "食物/接触过敏", "不确定"]
+        if any(k in blob for k in ("月经", "末次", "停经")):
+            return ["月经规律未推迟", "已推迟", "不规律/经量异常", "不适用/不确定"]
+        if any(k in blob for k in ("体重", "年龄")):
+            return ["请补充具体数值", "近期体重稳定", "不确定"]
+        if any(k in blob for k in ("伴随", "其他症状")):
+            return ["无其他不适", "伴发热/乏力", "伴恶心/头晕", "伴其他症状（请补充）"]
+        if re.search(r"(是否|有没有|有无|吗[？?]?$)", question):
+            return ["有", "没有", "偶尔/轻微", "不确定"]
+        return ["轻微/偶尔", "较明显/持续", "已加重", "不确定（请补充）"]
 
     @staticmethod
     def _slot_matches(required: str, key: str, value: str = "") -> bool:
