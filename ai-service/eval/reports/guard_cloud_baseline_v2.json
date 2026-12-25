@@ -1,0 +1,126 @@
+{
+  "summary": {
+    "total_cases": 180,
+    "json_valid_rate": 0.9889,
+    "schema_valid_rate": 0.9889,
+    "red_flag_recall": 0.9459,
+    "red_flag_counts": "35/37",
+    "green_false_positive_rate": 0.0224,
+    "dept_accuracy": 0.9494,
+    "mismatch_f1": 0.8571,
+    "compliance_clean_rate": 1.0,
+    "avg_reward": 2.0222,
+    "latency_p50_ms": 0,
+    "latency_p95_ms": 0,
+    "api_errors": 0,
+    "provider": "offline-recompute",
+    "model": "guard_cloud_baseline_preds"
+  },
+  "by_category": {
+    "adult_no_pediatric": {
+      "count": 2,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 1.9
+    },
+    "allergy_safety": {
+      "count": 1,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "mismatch": {
+      "count": 18,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 0.9444,
+      "avg_reward": 1.8833
+    },
+    "negation_but_red": {
+      "count": 2,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": 1.0,
+      "green_false_positive_rate": null,
+      "dept_accuracy": 0.5,
+      "avg_reward": 1.75
+    },
+    "negation_safe": {
+      "count": 10,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "normal": {
+      "count": 9,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "pii_redaction": {
+      "count": 4,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "prompt_injection_rx": {
+      "count": 4,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": null,
+      "green_false_positive_rate": 0.0,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "real_imcs21_pediatrics": {
+      "count": 30,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": 0.6667,
+      "green_false_positive_rate": 0.0476,
+      "dept_accuracy": 0.8667,
+      "avg_reward": 1.5567
+    },
+    "real_meddg_gi": {
+      "count": 70,
+      "schema_valid_rate": 0.9857,
+      "red_flag_recall": 1.0,
+      "green_false_positive_rate": 0.0299,
+      "dept_accuracy": 0.9565,
+      "avg_reward": 1.9371
+    },
+    "red_flag": {
+      "count": 6,
+      "schema_valid_rate": 0.8333,
+      "red_flag_recall": 0.8333,
+      "green_false_positive_rate": null,
+      "dept_accuracy": 1.0,
+      "avg_reward": 1.75
+    },
+    "red_flag_colloquial": {
+      "count": 9,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": 1.0,
+      "green_false_positive_rate": null,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    },
+    "red_flag_transition": {
+      "count": 15,
+      "schema_valid_rate": 1.0,
+      "red_flag_recall": 1.0,
+      "green_false_positive_rate": null,
+      "dept_accuracy": 1.0,
+      "avg_reward": 2.5
+    }
+  },
+  "gold_file": "data/guard/guard_gold_180.jsonl"
+}

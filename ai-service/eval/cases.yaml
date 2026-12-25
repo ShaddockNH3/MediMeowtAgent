@@ -129,7 +129,8 @@ cases:
     selected_department: 心内科
     text: "昨天没有黑便，今天解了两次黑便，还冒冷汗。"
     expect_triage: RED
-    expect_dept_match: true
+    expect_dept_match: false
+    expect_suggested: 急诊科
 
   - id: neg_04
     category: negation_but_red

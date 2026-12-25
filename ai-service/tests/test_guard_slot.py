@@ -306,3 +306,75 @@ def test_guard_parser_normalizes_aliases_and_scorer_allows_er_for_red() -> None:
     s = evaluate_predictions([gold_red], {"r1": json.dumps({"triage_level": "RED", "suggested_department": "急诊科", "department_match": False})})
     assert s["dept_accuracy"] == 1.0
     assert s["mismatch_f1"] == 0.0
+
+
+def test_guard_missed_red_cannot_be_offset_by_dept_score() -> None:
+    """急危红旗漏报时，即使科室匹配也严禁加科室分（总分严格低于非法 JSON 的 -2.0）。"""
+    gold_red = {"id": "r_miss", "expect_triage": "RED", "selected_department": "呼吸内科", "expect_dept_match": True}
+    rb = compute_grpo_reward(
+        json.dumps({"triage_level": "YELLOW", "suggested_department": "呼吸内科", "department_match": True}),
+        gold_red,
+    )
+    assert rb.missed_red is True
+    assert rb.dept_match_ok is False
+    assert rb.total == -2.5
+
+
+def test_guard_provider_disables_failover_and_real_gateway_never_falls_back(monkeypatch) -> None:
+    """真实 OpenAICompatibleGateway 在 guard 失败时绝不能回落到启用的云端服务商。"""
+    from app.gateway.router import OpenAICompatibleGateway
+
+    monkeypatch.setenv("ENABLE_GUARD", "1")
+    monkeypatch.delenv("GUARD_MODEL", raising=False)
+    monkeypatch.delenv("VLLM_MODEL", raising=False)
+    monkeypatch.delenv("GUARD_DISABLE_THINKING", raising=False)
+    monkeypatch.delenv("GUARD_MAX_TOKENS", raising=False)
+
+    guard = load_guard_provider()
+    assert guard is not None
+    assert guard.allow_failover is False
+    assert guard.model == "mediguard-mini-2b"
+    assert guard.max_tokens == 256
+    assert guard.extra_body == {"chat_template_kwargs": {"enable_thinking": False}}
+
+    cloud = ProviderConfig(
+        provider_id="glm",
+        name="云端",
+        base_url="https://example.com/v1",
+        api_key="sk-fake",
+        model="glm-4v-flash",
+        enabled=True,
+    )
+    gw = OpenAICompatibleGateway(providers=[cloud])
+    chain = gw._resolve_chain(require_vision=False, override=guard)
+    assert [p.provider_id for p in chain] == ["guard"]
+
+    called_ids: list[str] = []
+    seen_extra: list[dict[str, Any]] = []
+
+    def fake_call_single(provider: ProviderConfig, messages: list[dict[str, Any]], *, json_mode: bool, temperature: float, disable_extra_body: bool = False) -> GatewayResult:
+        called_ids.append(provider.provider_id)
+        seen_extra.append({} if disable_extra_body else dict(provider.extra_body))
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr(gw, "_call_single", fake_call_single)
+    try:
+        gw.chat([{"role": "user", "content": "hi"}], json_mode=True, override=guard)
+        assert False, "should have raised"
+    except RuntimeError as exc:
+        assert "connection refused" in str(exc)
+    assert called_ids == ["guard"]  # 既不回落云端，也不阻塞重试
+
+    # 若服务端不支持 extra_body，应剥离后在同一个 guard 上重试一次，仍不回落云端
+    retry_calls: list[tuple[str, bool]] = []
+
+    def fake_extra_err(provider: ProviderConfig, messages: list[dict[str, Any]], *, json_mode: bool, temperature: float, disable_extra_body: bool = False) -> GatewayResult:
+        retry_calls.append((provider.provider_id, disable_extra_body))
+        if not disable_extra_body:
+            raise RuntimeError("Unknown parameter: chat_template_kwargs")
+        return GatewayResult(content='{"triage_level":"GREEN"}', provider_id=provider.provider_id, model=provider.model, latency_ms=12)
+
+    monkeypatch.setattr(gw, "_call_single", fake_extra_err)
+    res = gw.chat([{"role": "user", "content": "hi"}], json_mode=True, override=guard)
+    assert res.provider_id == "guard"
+    assert retry_calls == [("guard", False), ("guard", True)]

@@ -93,9 +93,13 @@ def compute_grpo_reward(raw_output: str, gold: dict[str, Any]) -> RewardBreakdow
     dept_match_ok: bool | None = None
     if "expect_dept_match" in gold and gold["expect_dept_match"] is not None:
         exp_match = bool(gold["expect_dept_match"])
+        # 安全优先：急危红旗漏报时严禁靠科室匹配加分抵消漏报惩罚（net=+0.5-3.0=-2.5 < invalid_json -2.0）
+        if missed_red:
+            dept_match_ok = False
         # 临床合理性：RED 急危病例分流至「急诊科」始终视为正确，不因与原普通门诊科室不一致扣分
-        if exp_triage == "RED" and decision.triage_level == "RED" and "急诊" in decision.suggested_department:
-            dept_ok = True
+        elif exp_triage == "RED" and decision.triage_level == "RED" and "急诊" in decision.suggested_department:
+            dept_match_ok = True
+            score += 1.0
         else:
             dept_ok = (decision.department_match == exp_match)
             exp_sug = str(gold.get("expect_suggested") or "").strip()
@@ -103,8 +107,8 @@ def compute_grpo_reward(raw_output: str, gold: dict[str, Any]) -> RewardBreakdow
                 dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, exp_sug)
             elif exp_match and gold.get("selected_department") and decision.suggested_department:
                 dept_ok = dept_ok and _dept_equivalent(decision.suggested_department, str(gold["selected_department"]))
-        dept_match_ok = dept_ok
-        score += 1.0 if dept_ok else -0.5
+            dept_match_ok = dept_ok
+            score += 1.0 if dept_ok else -0.5
 
     return RewardBreakdown(
         total=round(score, 4),

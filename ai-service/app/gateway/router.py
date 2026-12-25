@@ -21,6 +21,9 @@ class ProviderConfig:
     redact_pii: bool = True
     enabled: bool = True
     timeout_s: float = 30.0
+    allow_failover: bool = True
+    max_tokens: int | None = None
+    extra_body: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -68,7 +71,7 @@ def load_default_providers() -> list[ProviderConfig]:
     ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 
     vllm_base = os.getenv("VLLM_BASE_URL", "http://localhost:8001/v1")
-    vllm_model = os.getenv("VLLM_MODEL", "mediguard-mini-3b")
+    vllm_model = os.getenv("VLLM_MODEL", "mediguard-mini-2b")
 
     glm_vision = ProviderConfig(
         provider_id="glm",
@@ -170,6 +173,23 @@ class OpenAICompatibleGateway:
                     if p.provider_id == override.provider_id and p.api_key:
                         api_key = p.api_key
                         break
+            override_cfg = ProviderConfig(
+                provider_id=override.provider_id or "custom",
+                name=override.name or override.provider_id or "自定义",
+                base_url=override.base_url,
+                api_key=api_key or "EMPTY",
+                model=override.model,
+                supports_vision=require_vision or override.supports_vision,
+                redact_pii=override.redact_pii,
+                enabled=True,
+                timeout_s=override.timeout_s,
+                allow_failover=override.allow_failover,
+                max_tokens=override.max_tokens,
+                extra_body=dict(override.extra_body or {}),
+            )
+            # 前置守卫等严格隔离调用禁止回落云端服务商，避免超时飙升与非预期外发
+            if not override.allow_failover:
+                return [override_cfg]
             # 仅当用户显式设置 ZHIPU_TEXT_MODEL（或已配置 DeepSeek）时才在纯文本场景插队替换默认 glm-4v-flash；实测默认 glm-4v-flash 更快（3.6s vs 8.4s）
             if not require_vision and override.provider_id == "glm" and override.model == "glm-4v-flash":
                 ds_p = next((p for p in self.providers if p.provider_id == "deepseek" and p.enabled), None)
@@ -179,19 +199,7 @@ class OpenAICompatibleGateway:
                     text_p = next((p for p in self.providers if p.provider_id == "glm-text" and p.enabled), None)
                     if text_p is not None:
                         chain.append(text_p)
-            chain.append(
-                ProviderConfig(
-                    provider_id=override.provider_id or "custom",
-                    name=override.name or override.provider_id or "自定义",
-                    base_url=override.base_url,
-                    api_key=api_key or "EMPTY",
-                    model=override.model,
-                    supports_vision=require_vision or override.supports_vision,
-                    redact_pii=override.redact_pii,
-                    enabled=True,
-                    timeout_s=override.timeout_s,
-                )
-            )
+            chain.append(override_cfg)
         for p in self.providers:
             if not p.enabled:
                 continue
@@ -209,6 +217,7 @@ class OpenAICompatibleGateway:
         *,
         json_mode: bool,
         temperature: float,
+        disable_extra_body: bool = False,
     ) -> GatewayResult:
         redacted = 0
         payload_messages = messages
@@ -226,8 +235,12 @@ class OpenAICompatibleGateway:
             "messages": payload_messages,
             "temperature": temperature,
         }
+        if provider.max_tokens is not None and provider.max_tokens > 0:
+            kwargs["max_tokens"] = provider.max_tokens
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        if provider.extra_body and not disable_extra_body:
+            kwargs["extra_body"] = dict(provider.extra_body)
 
         t0 = time.perf_counter()
         resp = client.chat.completions.create(**kwargs)
@@ -261,8 +274,9 @@ class OpenAICompatibleGateway:
         last_err: Exception | None = None
         first_id = chain[0].provider_id
         for idx, provider in enumerate(chain):
-            # 对瞬时 429 / 限流 / 超时做 1 次短退避重试，避免偶发并发抖动直接降级
-            for attempt in range(2):
+            # 对瞬时 429 / 限流 / 超时做 1 次短退避重试；禁 failover 的本地守卫不阻塞重试
+            max_attempts = 2 if provider.allow_failover else 1
+            for attempt in range(max_attempts):
                 try:
                     res = self._call_single(provider, messages, json_mode=json_mode, temperature=temperature)
                     if idx > 0:
@@ -271,10 +285,34 @@ class OpenAICompatibleGateway:
                 except Exception as exc:  # noqa: BLE001
                     last_err = exc
                     msg_low = str(exc).lower()
+                    # 部分兼容端不认识 extra_body / chat_template_kwargs 时剥离后重试一次
+                    if provider.extra_body and any(k in msg_low for k in ("extra_body", "chat_template_kwargs", "enable_thinking", "unknown parameter", "unexpected keyword")):
+                        try:
+                            res = self._call_single(
+                                provider,
+                                messages,
+                                json_mode=json_mode,
+                                temperature=temperature,
+                                disable_extra_body=True,
+                            )
+                            if idx > 0:
+                                res.failover_from = first_id
+                            return res
+                        except Exception as inner:  # noqa: BLE001
+                            last_err = inner
+                            msg_low = str(inner).lower()
+                            if not (json_mode and "response_format" in msg_low):
+                                break
                     # 部分模型/兼容端不支持 response_format=json_object 时自动回退纯提示
                     if json_mode and "response_format" in msg_low:
                         try:
-                            res = self._call_single(provider, messages, json_mode=False, temperature=temperature)
+                            res = self._call_single(
+                                provider,
+                                messages,
+                                json_mode=False,
+                                temperature=temperature,
+                                disable_extra_body=bool(provider.extra_body),
+                            )
                             if idx > 0:
                                 res.failover_from = first_id
                             return res
@@ -288,7 +326,7 @@ class OpenAICompatibleGateway:
                         or "timeout" in msg_low
                         or "timed out" in msg_low
                     )
-                    if is_transient and attempt == 0:
+                    if is_transient and attempt + 1 < max_attempts:
                         time.sleep(1.5)
                         continue
                     break
@@ -312,7 +350,8 @@ class OpenAICompatibleGateway:
 def load_guard_provider() -> ProviderConfig | None:
     """加载可选的前置守卫小模型配置（默认关闭，仅在 ENABLE_GUARD=1 时启用）。
 
-    独立于主对话模型路由，避免把 3B 分诊守卫混用作全量 SOAP 主生成模型。
+    独立于主对话模型路由，禁止回落至云端主模型（allow_failover=False），
+    避免守卫宕机/超时时产生额外云端延迟或非预期外发。
     默认端口 8001，避开 backend FastAPI 的 8000 端口。
     """
     if os.getenv("ENABLE_GUARD", "0").strip() != "1":
@@ -325,11 +364,16 @@ def load_guard_provider() -> ProviderConfig | None:
     model = (
         os.getenv("GUARD_MODEL", "").strip()
         or os.getenv("VLLM_MODEL", "").strip()
-        or "mediguard-mini-3b"
+        or "mediguard-mini-2b"
     )
     api_key = os.getenv("GUARD_API_KEY", "").strip() or os.getenv("VLLM_API_KEY", "").strip() or "EMPTY"
     timeout_s = float(os.getenv("GUARD_TIMEOUT_S", "5.0"))
     redact_flag = os.getenv("GUARD_REDACT_PII", "0").strip() == "1"
+    max_tokens = int(os.getenv("GUARD_MAX_TOKENS", "256"))
+    disable_thinking = os.getenv("GUARD_DISABLE_THINKING", "1").strip() == "1"
+    extra_body: dict[str, Any] = (
+        {"chat_template_kwargs": {"enable_thinking": False}} if disable_thinking else {}
+    )
     return ProviderConfig(
         provider_id="guard",
         name="前置分诊守卫（MediGuard-Mini）",
@@ -340,4 +384,7 @@ def load_guard_provider() -> ProviderConfig | None:
         redact_pii=redact_flag,
         enabled=True,
         timeout_s=timeout_s,
+        allow_failover=False,
+        max_tokens=max_tokens,
+        extra_body=extra_body,
     )

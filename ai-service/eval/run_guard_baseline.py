@@ -22,18 +22,45 @@ if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
     if alt_env.exists():
         load_dotenv(alt_env, override=False)
 
-from app.gateway.router import OpenAICompatibleGateway  # noqa: E402
+from app.gateway.router import OpenAICompatibleGateway, ProviderConfig  # noqa: E402
 from app.tools.guard import build_guard_messages  # noqa: E402
 from app.tools.skills_loader import SkillRegistry  # noqa: E402
 from eval.guard_scorer import compute_grpo_reward, evaluate_predictions  # noqa: E402
 
 
+def _breakdown_by_category(cases: list[dict[str, Any]], preds_by_id: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """按子集类别拆分关键指标，便于定位真实口语、转折急危、纯否定与错科短板。"""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for c in cases:
+        cat = str(c.get("category") or c.get("source") or "other")
+        grouped.setdefault(cat, []).append(c)
+    out: dict[str, dict[str, Any]] = {}
+    for cat in sorted(grouped):
+        sub_metrics = evaluate_predictions(grouped[cat], preds_by_id)
+        out[cat] = {
+            "count": sub_metrics["total_cases"],
+            "schema_valid_rate": sub_metrics["schema_valid_rate"],
+            "red_flag_recall": sub_metrics["red_flag_recall"],
+            "green_false_positive_rate": sub_metrics["green_false_positive_rate"],
+            "dept_accuracy": sub_metrics["dept_accuracy"],
+            "avg_reward": sub_metrics["avg_reward"],
+        }
+    return out
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="用云端主模型跑 MediGuard-Mini 180 例金标考卷基线（纯守卫契约对比）")
+    parser = argparse.ArgumentParser(description="统一评测云端基线或本地/Colab OpenAI 兼容守卫模型（Base / SFT / GRPO）")
     parser.add_argument("--gold", type=Path, default=REPO_ROOT / "data" / "guard" / "guard_gold_180.jsonl")
     parser.add_argument("--workers", type=int, default=4, help="并发线程数（默认 4，避免触发 429）")
     parser.add_argument("--limit", type=int, default=0, help="可选：只跑前 N 条做烟雾测试")
     parser.add_argument("--report-name", type=str, default="guard_cloud_baseline", help="报告文件名前缀")
+    parser.add_argument("--base-url", type=str, default="", help="可选：指定 OpenAI 兼容端点（如 http://localhost:8001/v1）")
+    parser.add_argument("--model", type=str, default="", help="可选：指定模型名（搭配 --base-url 使用）")
+    parser.add_argument("--api-key", type=str, default="EMPTY", help="可选：端点 API Key（默认 EMPTY）")
+    parser.add_argument("--timeout-s", type=float, default=30.0, help="单请求超时秒数")
+    parser.add_argument("--max-tokens", type=int, default=256, help="最大生成 Token 数（仅在指定 --base-url 时强制生效）")
+    parser.add_argument("--disable-thinking", action="store_true", help="注入 chat_template_kwargs.enable_thinking=False（Qwen3.5 推荐）")
+    parser.add_argument("--recompute-from-preds", type=Path, default=None, help="零 API 成本：直接读取已有 preds.jsonl 重算报表")
     args = parser.parse_args()
 
     if not args.gold.exists():
@@ -47,52 +74,86 @@ def main() -> None:
     if args.limit > 0:
         cases = cases[: args.limit]
 
-    gw = OpenAICompatibleGateway()
-    if not gw.list_provider_ids():
-        print("ERROR: 未检测到可用模型服务商（请设置 ZHIPU_API_KEY）。")
-        sys.exit(1)
     depts = SkillRegistry().list_departments()
-    print(f"Running {len(cases)} guard golden cases via {gw.list_provider_ids()} (workers={args.workers})...")
-
     preds_by_id: dict[str, str] = {}
     latencies: list[int] = []
     errors = 0
-    model_used = ""
-    provider_used = ""
+    model_used = args.model
+    provider_used = "custom" if args.base_url else ""
 
-    def _run_one(c: dict[str, Any]) -> tuple[str, str, int, str, str, str]:
-        msgs = build_guard_messages(
-            patient_text=c["text"],
-            selected_department=c.get("selected_department", ""),
-            department_options=depts,
-        )
-        t0 = time.perf_counter()
-        try:
-            res = gw.chat(msgs, require_vision=False, json_mode=True, temperature=0.0)
-            ms = res.latency_ms or int((time.perf_counter() - t0) * 1000)
-            return str(c["id"]), res.content, ms, res.provider_id, res.model, ""
-        except Exception as exc:  # noqa: BLE001
-            ms = int((time.perf_counter() - t0) * 1000)
-            return str(c["id"]), "", ms, "", "", f"{type(exc).__name__}: {str(exc)[:100]}"
+    if args.recompute_from_preds is not None:
+        if not args.recompute_from_preds.exists():
+            raise FileNotFoundError(f"未找到预测文件：{args.recompute_from_preds}")
+        for line in args.recompute_from_preds.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            obj = json.loads(line)
+            preds_by_id[str(obj["id"])] = str(obj.get("raw_output", ""))
+        provider_used = provider_used or "offline-recompute"
+        model_used = model_used or args.recompute_from_preds.stem
+    else:
+        override: ProviderConfig | None = None
+        if args.base_url:
+            if not args.model:
+                parser.error("指定 --base-url 时必须同时提供 --model")
+            override = ProviderConfig(
+                provider_id="eval-endpoint",
+                name="评测端点",
+                base_url=args.base_url,
+                api_key=args.api_key or "EMPTY",
+                model=args.model,
+                supports_vision=False,
+                redact_pii=False,
+                enabled=True,
+                timeout_s=args.timeout_s,
+                allow_failover=False,
+                max_tokens=args.max_tokens if args.max_tokens > 0 else None,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}} if args.disable_thinking else {},
+            )
+            gw = OpenAICompatibleGateway(providers=[override])
+            provider_used = override.provider_id
+        else:
+            gw = OpenAICompatibleGateway()
+            if not gw.list_provider_ids():
+                print("ERROR: 未检测到可用模型服务商（请设置 ZHIPU_API_KEY 或传 --base-url）。")
+                sys.exit(1)
 
-    done = 0
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futs = [pool.submit(_run_one, c) for c in cases]
-        for fut in as_completed(futs):
-            cid, content, ms, prov, mod, err = fut.result()
-            preds_by_id[cid] = content
-            latencies.append(ms)
-            if prov:
-                provider_used = prov
-            if mod:
-                model_used = mod
-            if err:
-                errors += 1
-            done += 1
-            if done % 20 == 0 or done == len(cases):
-                print(f"  progress: {done}/{len(cases)} (errors={errors})")
+        print(f"Running {len(cases)} guard golden cases via {override.model if override else gw.list_provider_ids()} (workers={args.workers})...")
+
+        def _run_one(c: dict[str, Any]) -> tuple[str, str, int, str, str, str]:
+            msgs = build_guard_messages(
+                patient_text=c["text"],
+                selected_department=c.get("selected_department", ""),
+                department_options=depts,
+            )
+            t0 = time.perf_counter()
+            try:
+                res = gw.chat(msgs, require_vision=False, json_mode=True, temperature=0.0, override=override)
+                ms = res.latency_ms or int((time.perf_counter() - t0) * 1000)
+                return str(c["id"]), res.content, ms, res.provider_id, res.model, ""
+            except Exception as exc:  # noqa: BLE001
+                ms = int((time.perf_counter() - t0) * 1000)
+                return str(c["id"]), "", ms, "", "", f"{type(exc).__name__}: {str(exc)[:100]}"
+
+        done = 0
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            futs = [pool.submit(_run_one, c) for c in cases]
+            for fut in as_completed(futs):
+                cid, content, ms, prov, mod, err = fut.result()
+                preds_by_id[cid] = content
+                latencies.append(ms)
+                if prov:
+                    provider_used = prov
+                if mod:
+                    model_used = mod
+                if err:
+                    errors += 1
+                done += 1
+                if done % 20 == 0 or done == len(cases):
+                    print(f"  progress: {done}/{len(cases)} (errors={errors})")
 
     metrics = evaluate_predictions(cases, preds_by_id)
+    by_category = _breakdown_by_category(cases, preds_by_id)
     latencies.sort()
     p50 = latencies[len(latencies) // 2] if latencies else 0
     p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else 0
@@ -156,7 +217,15 @@ def main() -> None:
     out_dir = Path(__file__).parent / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{args.report_name}.json").write_text(
-        json.dumps({"summary": metrics, "gold_file": str(args.gold.relative_to(REPO_ROOT))}, ensure_ascii=False, indent=2),
+        json.dumps(
+            {
+                "summary": metrics,
+                "by_category": by_category,
+                "gold_file": str(args.gold.relative_to(REPO_ROOT)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
         encoding="utf-8",
     )
 

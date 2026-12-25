@@ -91,7 +91,7 @@ def _seed_defaults() -> None:
             ("glm", "智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4v-flash", True, True, "默认主模型（视觉 + 文本），留空密钥回落环境变量。"),
             ("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", False, True, "备用文本路由，主模型异常时自动切换。"),
             ("ollama", "本地 Ollama", "http://localhost:11434/v1", "qwen2.5:7b", False, False, "本地离线兜底服务。"),
-            ("vllm", "本地 vLLM", "http://localhost:8001/v1", "mediguard-mini-3b", False, False, "预留用于微调小模型（项目二）回接对比（避开后端 8000 端口）。"),
+            ("vllm", "本地 vLLM", "http://localhost:8001/v1", "mediguard-mini-2b", False, False, "预留用于 MediGuard-Mini（2B 微调模型，配合 L1+L3 三层防御）回接对比（避开后端 8000 端口）。"),
             ("custom", "自定义 OpenAI 兼容", "https://api.example.com/v1", "custom-model", False, True, "任意兼容 Chat Completions 接口的服务商。"),
         ]
         for pid, name, base, model, en, rd, note in defaults:
