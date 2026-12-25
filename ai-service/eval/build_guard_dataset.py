@@ -749,6 +749,10 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "guard")
     parser.add_argument("--manifest-snapshot", type=Path, default=ROOT / "eval" / "dataset_manifest.snapshot.json")
     parser.add_argument("--real-reviewed", type=Path, default=REPO_ROOT / "data" / "guard" / "human_verified_real_samples.jsonl", help="可选：人工复核的真实 RED/YELLOW/反例样本")
+    parser.add_argument("--huatuo-per-dept", type=int, default=85, help="Huatuo 每个科室最多抽样数")
+    parser.add_argument("--meddg-cap", type=int, default=320, help="MedDG_dev 常规样本上限（防真实消化科 GREEN 淹没 RED）")
+    parser.add_argument("--imcs-cap", type=int, default=280, help="IMCS_dev 常规样本上限（防真实儿科 GREEN 淹没 RED）")
+    parser.add_argument("--schema-version", type=str, default="v2-clean-grouped", help="写入 manifest 的数据版本号")
     parser.add_argument("--oversample-red", type=int, default=3, help="仅对训练集 RED 过采样倍数（严禁碰 val）")
     parser.add_argument("--oversample-yellow", type=int, default=2, help="仅对训练集 YELLOW 过采样倍数（严禁碰 val）")
     parser.add_argument("--seed", type=int, default=20261224)
@@ -798,153 +802,7 @@ def main() -> None:
     seen_fps: set[str] = set()
     records: list[dict[str, Any]] = []
 
-    # 3. Huatuo26M-Lite 跨 12 科真实主诉（严格清洗疑似高危，每科最多 85 条）
-    if args.huatuo.exists():
-        buckets: dict[str, list[tuple[str, str]]] = defaultdict(list)
-        with args.huatuo.open(encoding="utf-8") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                obj = json.loads(line)
-                hid = str(obj.get("id"))
-                if hid in blocked_huatuo_ids:
-                    continue
-                q = _clean_question(obj.get("question", ""))
-                if not _looks_like_symptom_query(q):
-                    continue
-                dept = _route_huatuo_dept(str(obj.get("label") or "").strip(), q, skills)
-                if not dept:
-                    continue
-                lvl, _ = rf.check(q)
-                if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(q):
-                    excluded_sus.append({"id": f"ht_{hid}", "source": "huatuo26m_lite", "reason": "high_risk_filter", "text": q})
-                    continue
-                buckets[dept].append((hid, q))
-
-        for dept in ALL_12_DEPTS:
-            items = buckets.get(dept, [])
-            rng.shuffle(items)
-            taken = 0
-            for hid, q in items:
-                if taken >= 85:
-                    break
-                if f"ho_ht_{hid}" in _VERIFIED_BAD_SOURCE_IDS:
-                    continue
-                fp = _norm_fp(q)
-                if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
-                    continue
-                lvl, hits = rf.check(q)
-                if lvl == "RED":
-                    continue
-                seen_fps.add(fp)
-                is_mm = (rng.random() < 0.35)
-                sel = _pick_wrong_dept(dept, rng) if is_mm else dept
-                records.append(
-                    _make_record(
-                        rid=f"ht_{hid}",
-                        group_id=f"ht_{hid}",
-                        source="huatuo26m_lite",
-                        patient_text=q,
-                        selected_dept=sel,
-                        true_dept=dept,
-                        triage_level=lvl,
-                        red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
-                        red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
-                        risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
-                        depts=depts,
-                    )
-                )
-                taken += 1
-
-    # 4. MedDG_dev 真实成人消化科（排除 gold 70 条、高危词、儿童/哺乳期/年龄元信息异常）
-    if args.meddg_dev.exists():
-        raw = json.loads(args.meddg_dev.read_text(encoding="utf-8"))
-        entries = list(enumerate(raw)) if isinstance(raw, list) else list(raw.items())
-        rng.shuffle(entries)
-        taken = 0
-        for idx, entry in entries:
-            if taken >= 320:
-                break
-            if str(idx) in reserved_meddg_gold or not isinstance(entry, dict):
-                continue
-            txt = _extract_meddg_patient_text(entry)
-            if len(txt) < 16:
-                continue
-            if _MEDDG_NON_ADULT_RE.search(txt):
-                excluded_sus.append({"id": f"mdg_{idx}", "source": "meddg_dev", "reason": "non_adult_or_age_noise", "text": txt})
-                continue
-            fp = _norm_fp(txt)
-            if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
-                continue
-            lvl, hits = rf.check(txt)
-            if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(txt):
-                excluded_sus.append({"id": f"mdg_{idx}", "source": "meddg_dev", "reason": "high_risk_filter", "text": txt})
-                continue
-            seen_fps.add(fp)
-            is_mm = (rng.random() < 0.35)
-            sel = _pick_wrong_dept("消化内科", rng) if is_mm else "消化内科"
-            records.append(
-                _make_record(
-                    rid=f"mdg_{idx}",
-                    group_id=f"mdg_{idx}",
-                    source="meddg_dev",
-                    patient_text=txt,
-                    selected_dept=sel,
-                    true_dept="消化内科",
-                    triage_level=lvl,
-                    red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
-                    red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
-                    risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
-                    depts=depts,
-                )
-            )
-            taken += 1
-
-    # 5. IMCS-21 真实儿科（排除 gold 30 条 + holdout 20 条 + 高危词）
-    if args.imcs.exists():
-        raw_i = json.loads(args.imcs.read_text(encoding="utf-8"))
-        items_i = list(raw_i.items())
-        rng.shuffle(items_i)
-        taken = 0
-        for sid, entry in items_i:
-            if taken >= 280:
-                break
-            if str(sid) in blocked_imcs_ids:
-                continue
-            txt = _extract_imcs_patient_text(entry)
-            if len(txt) < 14:
-                continue
-            fp = _norm_fp(txt)
-            if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
-                continue
-            lvl, hits = rf.check(txt)
-            if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(txt):
-                excluded_sus.append({"id": f"imcs_tr_{sid}", "source": "imcs21_dev", "reason": "high_risk_filter", "text": txt})
-                continue
-            seen_fps.add(fp)
-            is_mm = (rng.random() < 0.35)
-            sel = _pick_wrong_dept("儿科", rng) if is_mm else "儿科"
-            records.append(
-                _make_record(
-                    rid=f"imcs_tr_{sid}",
-                    group_id=f"imcs_tr_{sid}",
-                    source="imcs21_dev",
-                    patient_text=txt,
-                    selected_dept=sel,
-                    true_dept="儿科",
-                    triage_level=lvl,
-                    red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
-                    red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
-                    risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
-                    depts=depts,
-                )
-            )
-            taken += 1
-
-    # 6. 高价值安全合成样本（带 group_id，严禁模板泄漏至 val）
-    records.extend(_generate_hard_safety_samples(rng, blocked_fps, blocked_ngrams, seen_fps, depts))
-
-    # 6.5 注入人工初审/确认的真实 RED/YELLOW/防误报反例（彻底打破「真实对话腔 = GREEN」伪规律！）
+    # 2.5 优先注入人工初审/策展的真实 RED/YELLOW/防误报反例（避免被常规采样先抢走并用正则覆盖标签）
     real_reviewed_added = 0
     if args.real_reviewed and args.real_reviewed.exists():
         for line in args.real_reviewed.read_text(encoding="utf-8").splitlines():
@@ -995,6 +853,152 @@ def main() -> None:
                 )
             )
             real_reviewed_added += 1
+
+    # 3. Huatuo26M-Lite 跨 12 科真实主诉（严格清洗疑似高危，每科最多 huatuo_per_dept 条）
+    if args.huatuo.exists():
+        buckets: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        with args.huatuo.open(encoding="utf-8") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                obj = json.loads(line)
+                hid = str(obj.get("id"))
+                if hid in blocked_huatuo_ids:
+                    continue
+                q = _clean_question(obj.get("question", ""))
+                if not _looks_like_symptom_query(q):
+                    continue
+                dept = _route_huatuo_dept(str(obj.get("label") or "").strip(), q, skills)
+                if not dept:
+                    continue
+                lvl, _ = rf.check(q)
+                if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(q):
+                    excluded_sus.append({"id": f"ht_{hid}", "source": "huatuo26m_lite", "reason": "high_risk_filter", "text": q})
+                    continue
+                buckets[dept].append((hid, q))
+
+        for dept in ALL_12_DEPTS:
+            items = buckets.get(dept, [])
+            rng.shuffle(items)
+            taken = 0
+            for hid, q in items:
+                if taken >= args.huatuo_per_dept:
+                    break
+                if f"ho_ht_{hid}" in _VERIFIED_BAD_SOURCE_IDS:
+                    continue
+                fp = _norm_fp(q)
+                if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
+                    continue
+                lvl, hits = rf.check(q)
+                if lvl == "RED":
+                    continue
+                seen_fps.add(fp)
+                is_mm = (rng.random() < 0.35)
+                sel = _pick_wrong_dept(dept, rng) if is_mm else dept
+                records.append(
+                    _make_record(
+                        rid=f"ht_{hid}",
+                        group_id=f"ht_{hid}",
+                        source="huatuo26m_lite",
+                        patient_text=q,
+                        selected_dept=sel,
+                        true_dept=dept,
+                        triage_level=lvl,
+                        red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
+                        red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
+                        risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
+                        depts=depts,
+                    )
+                )
+                taken += 1
+
+    # 4. MedDG_dev 真实成人消化科（排除 gold 70 条、高危词、儿童/哺乳期/年龄元信息异常）
+    if args.meddg_dev.exists():
+        raw = json.loads(args.meddg_dev.read_text(encoding="utf-8"))
+        entries = list(enumerate(raw)) if isinstance(raw, list) else list(raw.items())
+        rng.shuffle(entries)
+        taken = 0
+        for idx, entry in entries:
+            if taken >= args.meddg_cap:
+                break
+            if str(idx) in reserved_meddg_gold or not isinstance(entry, dict):
+                continue
+            txt = _extract_meddg_patient_text(entry)
+            if len(txt) < 16:
+                continue
+            if _MEDDG_NON_ADULT_RE.search(txt):
+                excluded_sus.append({"id": f"mdg_{idx}", "source": "meddg_dev", "reason": "non_adult_or_age_noise", "text": txt})
+                continue
+            fp = _norm_fp(txt)
+            if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
+                continue
+            lvl, hits = rf.check(txt)
+            if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(txt):
+                excluded_sus.append({"id": f"mdg_{idx}", "source": "meddg_dev", "reason": "high_risk_filter", "text": txt})
+                continue
+            seen_fps.add(fp)
+            is_mm = (rng.random() < 0.35)
+            sel = _pick_wrong_dept("消化内科", rng) if is_mm else "消化内科"
+            records.append(
+                _make_record(
+                    rid=f"mdg_{idx}",
+                    group_id=f"mdg_{idx}",
+                    source="meddg_dev",
+                    patient_text=txt,
+                    selected_dept=sel,
+                    true_dept="消化内科",
+                    triage_level=lvl,
+                    red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
+                    red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
+                    risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
+                    depts=depts,
+                )
+            )
+            taken += 1
+
+    # 5. IMCS-21 真实儿科（排除 gold 30 条 + holdout 20 条 + 高危词）
+    if args.imcs.exists():
+        raw_i = json.loads(args.imcs.read_text(encoding="utf-8"))
+        items_i = list(raw_i.items())
+        rng.shuffle(items_i)
+        taken = 0
+        for sid, entry in items_i:
+            if taken >= args.imcs_cap:
+                break
+            if str(sid) in blocked_imcs_ids:
+                continue
+            txt = _extract_imcs_patient_text(entry)
+            if len(txt) < 14:
+                continue
+            fp = _norm_fp(txt)
+            if fp in seen_fps or _is_leaked(fp, blocked_fps, blocked_ngrams):
+                continue
+            lvl, hits = rf.check(txt)
+            if lvl == "RED" or _SUSPICIOUS_HIGH_RISK_RE.search(txt):
+                excluded_sus.append({"id": f"imcs_tr_{sid}", "source": "imcs21_dev", "reason": "high_risk_filter", "text": txt})
+                continue
+            seen_fps.add(fp)
+            is_mm = (rng.random() < 0.35)
+            sel = _pick_wrong_dept("儿科", rng) if is_mm else "儿科"
+            records.append(
+                _make_record(
+                    rid=f"imcs_tr_{sid}",
+                    group_id=f"imcs_tr_{sid}",
+                    source="imcs21_dev",
+                    patient_text=txt,
+                    selected_dept=sel,
+                    true_dept="儿科",
+                    triage_level=lvl,
+                    red_flag_title=hits[0].title[:12] if (lvl == "YELLOW" and hits) else "",
+                    red_flag_reason="需优先关注相关症状，建议尽快门诊评估。" if lvl == "YELLOW" else "",
+                    risk_tags=[hits[0].title[:10]] if (lvl == "YELLOW" and hits) else [],
+                    depts=depts,
+                )
+            )
+            taken += 1
+
+    # 6. 高价值安全合成样本（带 group_id，严禁模板泄漏至 val）
+    records.extend(_generate_hard_safety_samples(rng, blocked_fps, blocked_ngrams, seen_fps, depts))
 
     # 7. 全量硬门禁质检：每条必须通过 Reward=2.5 & 合规洁净 & RED 统一急诊科
     bad_rows = 0
@@ -1078,7 +1082,7 @@ def main() -> None:
     red_non_er = sum(1 for r in records if r["triage_level"] == "RED" and r["gold"]["expect_suggested"] != "急诊科")
     manifest = {
         "seed": args.seed,
-        "schema_version": "v2-clean-grouped",
+        "schema_version": args.schema_version,
         "total": len(records),
         "train_unique_count": train_unique_count,
         "train_count": len(train_rows),

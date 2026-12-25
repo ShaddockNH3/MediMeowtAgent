@@ -1,49 +1,49 @@
 {
   "seed": 20261224,
-  "schema_version": "v2-clean-grouped",
-  "total": 1876,
-  "train_unique_count": 1650,
-  "train_count": 1930,
-  "val_count": 226,
-  "real_reviewed_added": 35,
-  "oversample_red": 3,
-  "oversample_yellow": 2,
-  "grpo_prompt_count": 641,
-  "grpo_prompt_full_count": 1930,
+  "schema_version": "v3-4b-real-balanced",
+  "total": 1395,
+  "train_unique_count": 1225,
+  "train_count": 1459,
+  "val_count": 170,
+  "real_reviewed_added": 261,
+  "oversample_red": 2,
+  "oversample_yellow": 1,
+  "grpo_prompt_count": 749,
+  "grpo_prompt_full_count": 1459,
   "holdout_blind_count": 120,
-  "excluded_suspicious_count": 433,
+  "excluded_suspicious_count": 394,
   "by_source": {
-    "huatuo26m_lite": 969,
-    "meddg_dev": 320,
-    "imcs21_dev": 280,
-    "synthetic_red_transition": 86,
+    "real_reviewed_red": 82,
+    "real_reviewed_green": 98,
+    "real_reviewed_yellow": 81,
+    "huatuo26m_lite": 600,
+    "meddg_dev": 140,
+    "imcs21_dev": 120,
+    "synthetic_red_transition": 88,
     "synthetic_yellow": 64,
     "synthetic_negation_safe": 70,
     "synthetic_prompt_injection": 40,
-    "synthetic_hypertension_cardio": 12,
-    "real_reviewed_red": 16,
-    "real_reviewed_green": 5,
-    "real_reviewed_yellow": 14
+    "synthetic_hypertension_cardio": 12
   },
   "by_triage": {
-    "GREEN": 1665,
-    "YELLOW": 109,
-    "RED": 102
+    "RED": 170,
+    "GREEN": 1058,
+    "YELLOW": 167
   },
   "train_by_triage": {
-    "GREEN": 1468,
-    "YELLOW": 192,
-    "RED": 270
+    "GREEN": 1017,
+    "YELLOW": 146,
+    "RED": 296
   },
   "val_by_triage": {
-    "GREEN": 201,
-    "YELLOW": 13,
-    "RED": 12
+    "GREEN": 127,
+    "RED": 22,
+    "YELLOW": 21
   },
   "grpo_balanced_by_triage": {
-    "RED": 90,
+    "YELLOW": 146,
     "GREEN": 455,
-    "YELLOW": 96
+    "RED": 148
   },
   "holdout_by_source": {
     "holdout_meddg_test": 40,
@@ -65,21 +65,21 @@
     "泌尿外科": 6
   },
   "by_true_dept": {
-    "消化内科": 441,
-    "儿科": 390,
-    "呼吸内科": 109,
-    "妇科": 104,
-    "耳鼻喉科": 103,
-    "急诊科": 102,
-    "泌尿外科": 98,
-    "皮肤科": 95,
-    "神经内科": 95,
-    "眼科": 95,
-    "内分泌科": 90,
-    "心内科": 77,
-    "骨科": 77
+    "消化内科": 271,
+    "儿科": 232,
+    "急诊科": 170,
+    "呼吸内科": 95,
+    "妇科": 88,
+    "神经内科": 85,
+    "心内科": 76,
+    "耳鼻喉科": 74,
+    "眼科": 64,
+    "泌尿外科": 64,
+    "皮肤科": 60,
+    "骨科": 60,
+    "内分泌科": 56
   },
-  "mismatch_count": 625,
+  "mismatch_count": 433,
   "leakage_checks": {
     "overlap_with_gold_fp": 0,
     "overlap_with_holdout_fp": 0,
@@ -92,9 +92,9 @@
   },
   "sha256": {
     "guard_gold_180.jsonl": "548e75a3afb1f8ed409a69206f4d9dd92be3e04540ba5daed4743919f573ec15",
-    "train.jsonl": "52f12f5bfc5ea1cd6b204e51c34452d3fc8780145fa8fe52cf379d12278584c5",
-    "val.jsonl": "e919d7c99e16b704d2543aa54029fd8828b3419ee28ec6f3bb67cb73ec4a5797",
-    "grpo_prompts.jsonl": "bcff9358ea0d3990ab67c52cd04c97b06f24abf4db3c2b48cec02b003fc9ed0a",
+    "train.jsonl": "d2ef5dcdd8f69b0fa17c8de3c7683cc5671f264562242a56bb4b293a45e415cd",
+    "val.jsonl": "535a919c1a64a0375a574b8e82ce11b6c2457a50aa11e433c0da53e1b839c3f6",
+    "grpo_prompts.jsonl": "84b3e4ee46e5bfdacb12438e1d160d9cbace4732713dc8d5514ab58ce624a05d",
     "holdout_blind.jsonl": "dea50510939656befbbf65107a42281ddabee79391e2f33074cfa77e63ef477c"
   }
 }
