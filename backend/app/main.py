@@ -23,6 +23,7 @@ from app.config import CORS_ORIGINS, MAX_UPLOAD_BYTES, SKILLS_DIR, UPLOAD_DIR
 from app.db import (
     AttachmentRecord,
     Base,
+    GuardConfigRow,
     IntakeSession,
     PatientProfile,
     ProviderConfigRow,
@@ -108,6 +109,21 @@ def _seed_defaults() -> None:
                         note=note,
                     )
                 )
+
+        if not db.query(GuardConfigRow).filter_by(id="default").first():
+            db.add(
+                GuardConfigRow(
+                    id="default",
+                    mode="off",
+                    base_url="http://localhost:8001/v1",
+                    api_key="",
+                    model="mediguard-mini-2b",
+                    timeout_s=5.0,
+                    max_tokens=256,
+                    disable_thinking=True,
+                    redact_pii=False,
+                )
+            )
 
         # 幂等清洗历史存量 summary 与患者气泡中的明文隐私（对齐最新脱敏规则）
         for sess in db.query(IntakeSession).all():
@@ -930,6 +946,23 @@ def send_message_sse(
         prior_state["ice_concern"] = body.ice_concern.strip()
     if body.force_complete:
         prior_state["force_complete"] = True
+
+    # 读取 L2 前置安全守卫热配置（下划线临时字段，ai-service 消费后剥离不落库）
+    guard_row = db.query(GuardConfigRow).filter_by(id="default").first()
+    if guard_row and guard_row.mode in {"shadow", "dept_only", "assist"}:
+        prior_state["_guard_config"] = {
+            "mode": guard_row.mode,
+            "base_url": guard_row.base_url,
+            "api_key": guard_row.api_key or "EMPTY",
+            "model": guard_row.model,
+            "timeout_s": float(guard_row.timeout_s or 5.0),
+            "max_tokens": int(guard_row.max_tokens or 256),
+            "disable_thinking": bool(guard_row.disable_thinking),
+            "redact_pii": bool(guard_row.redact_pii),
+        }
+    elif guard_row and guard_row.mode == "off":
+        prior_state["_guard_config"] = {"mode": "off"}
+
     cur_round = sess.followup_round
     dept = sess.selected_department
 
@@ -1152,6 +1185,96 @@ def test_provider(body: TestProviderBody, doctor: dict = Depends(require_doctor)
             "base_url": body.base_url,
             "api_key": key,
             "model": body.model,
+            "redact_pii": body.redact_pii,
+        }
+    )
+
+
+# -------------------- Guard Sidecar Hot Config --------------------
+_VALID_GUARD_MODES = {"off", "shadow", "dept_only", "assist"}
+
+
+@app.get("/api/guard/config")
+def get_guard_config(doctor: dict = Depends(require_doctor), db: Session = Depends(get_db)):
+    row = db.query(GuardConfigRow).filter_by(id="default").first()
+    if not row:
+        return {
+            "mode": "off",
+            "base_url": "http://localhost:8001/v1",
+            "api_key_masked": "",
+            "has_key": False,
+            "model": "mediguard-mini-2b",
+            "timeout_s": 5.0,
+            "max_tokens": 256,
+            "disable_thinking": True,
+            "redact_pii": False,
+        }
+    return {
+        "mode": row.mode if row.mode in _VALID_GUARD_MODES else "off",
+        "base_url": row.base_url,
+        "api_key_masked": _mask_key(row.api_key),
+        "has_key": bool(row.api_key),
+        "model": row.model,
+        "timeout_s": float(row.timeout_s),
+        "max_tokens": int(row.max_tokens),
+        "disable_thinking": bool(row.disable_thinking),
+        "redact_pii": bool(row.redact_pii),
+    }
+
+
+class UpdateGuardConfigRequest(BaseModel):
+    mode: str = "off"
+    base_url: str = "http://localhost:8001/v1"
+    api_key: str | None = None
+    model: str = "mediguard-mini-2b"
+    timeout_s: float = Field(default=5.0, ge=0.5, le=30.0)
+    max_tokens: int = Field(default=256, ge=64, le=1024)
+    disable_thinking: bool = True
+    redact_pii: bool = False
+
+
+@app.put("/api/guard/config")
+def update_guard_config(body: UpdateGuardConfigRequest, doctor: dict = Depends(require_doctor), db: Session = Depends(get_db)):
+    if body.mode not in _VALID_GUARD_MODES:
+        raise HTTPException(status_code=400, detail="无效的守卫运行模式")
+    _validate_provider_url(body.base_url)
+    row = db.query(GuardConfigRow).filter_by(id="default").first()
+    if not row:
+        row = GuardConfigRow(id="default")
+        db.add(row)
+    row.mode = body.mode
+    row.base_url = body.base_url.strip()
+    if body.api_key is not None and not body.api_key.startswith("•"):
+        row.api_key = body.api_key.strip()
+    row.model = body.model.strip() or "mediguard-mini-2b"
+    row.timeout_s = float(body.timeout_s)
+    row.max_tokens = int(body.max_tokens)
+    row.disable_thinking = bool(body.disable_thinking)
+    row.redact_pii = bool(body.redact_pii)
+    db.commit()
+    return {"ok": True, "mode": row.mode, "model": row.model}
+
+
+class TestGuardRequest(BaseModel):
+    base_url: str = "http://localhost:8001/v1"
+    api_key: str = ""
+    model: str = "mediguard-mini-2b"
+    redact_pii: bool = False
+
+
+@app.post("/api/guard/test")
+def test_guard_contract(body: TestGuardRequest, doctor: dict = Depends(require_doctor), db: Session = Depends(get_db)):
+    _validate_provider_url(body.base_url)
+    key = body.api_key.strip()
+    if not key or key.startswith("•"):
+        row = db.query(GuardConfigRow).filter_by(id="default").first()
+        key = row.api_key if row else ""
+    return grpc_client.test_provider(
+        {
+            "provider_id": "guard",
+            "base_url": body.base_url,
+            "api_key": key or "EMPTY",
+            "model": body.model.strip() or "mediguard-mini-2b",
             "redact_pii": body.redact_pii,
         }
     )

@@ -125,6 +125,20 @@ export interface ProviderItem {
   note: string
 }
 
+export type GuardMode = 'off' | 'shadow' | 'dept_only' | 'assist'
+
+export interface GuardConfig {
+  mode: GuardMode
+  base_url: string
+  api_key_masked: string
+  has_key: boolean
+  model: string
+  timeout_s: number
+  max_tokens: number
+  disable_thinking: boolean
+  redact_pii: boolean
+}
+
 export interface TraceItem {
   id: string
   request_id: string

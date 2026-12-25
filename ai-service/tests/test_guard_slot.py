@@ -378,3 +378,94 @@ def test_guard_provider_disables_failover_and_real_gateway_never_falls_back(monk
     res = gw.chat([{"role": "user", "content": "hi"}], json_mode=True, override=guard)
     assert res.provider_id == "guard"
     assert retry_calls == [("guard", False), ("guard", True)]
+
+
+def test_guard_hot_config_modes_and_no_secret_persistence() -> None:
+    """验证热配置 shadow / dept_only / off 三档语义，且 _guard_config 不落库。"""
+    red_resp = {
+        "triage_level": "RED",
+        "red_flag_title": "疑急危信号",
+        "red_flag_reason": "需警惕相关急危风险，建议急诊评估",
+        "suggested_department": "耳鼻喉科",
+        "department_match": False,
+        "risk_tags": ["急危预警"],
+        "needs_manual_review": True,
+    }
+    base_cfg = {
+        "base_url": "http://localhost:8001/v1",
+        "api_key": "secret-should-not-persist",
+        "model": "mediguard-mini-2b",
+        "timeout_s": 5.0,
+        "max_tokens": 256,
+        "disable_thinking": True,
+        "redact_pii": False,
+    }
+
+    # shadow 模式：记录观测但不拦截、不改分级、不干扰科室判定、不落盘密钥
+    shadow_cloud_resp = {
+        "suggested_department": "心内科",
+        "department_match": True,
+        "extracted_slots": {"主要症状": "咽喉痛"},
+        "action": "complete",
+        "assistant_message": "已整理完成。",
+        "followup_questions": [],
+        "soap": {
+            "chief_complaint": "咽喉痛三天",
+            "subjective": [{"text": "咽喉痛三天", "evidence_refs": ["1"], "missing": False}],
+            "objective": [],
+            "assessment_hints": [],
+            "plan": "",
+            "missing_info": [],
+        },
+        "prep_checklist": {},
+    }
+    gw_shadow = RoutingFakeGateway(guard_resp=red_resp, cloud_resp=shadow_cloud_resp)
+    agent_shadow = MedMindIntakeAgent(gateway=gw_shadow, guard_provider=None)
+    res_s, persisted_s = agent_shadow.run(
+        request_id="g_shadow",
+        session_id="s_shadow",
+        selected_department="心内科",
+        patient_text="咽喉痛三天，没有胸闷心慌",
+        prior_state={"_guard_config": {**base_cfg, "mode": "shadow"}},
+        followup_round=3,
+    )
+    assert "_guard_config" not in persisted_s
+    assert "secret-should-not-persist" not in json.dumps(persisted_s)
+    assert res_s.status == "COMPLETED"
+    assert res_s.triage_level == "GREEN"
+    assert res_s.suggested_department == "心内科"
+    assert len(gw_shadow.guard_calls) == 1
+    assert len(gw_shadow.cloud_calls) == 1
+    assert any(t.node == "guard_classify" and t.status == "影子观测" for t in res_s.trace)
+    assert not any("ent/SKILL.md" in t.summary for t in res_s.trace)
+
+    # dept_only 模式：只传错科提示，不旁路急诊
+    gw_dept = RoutingFakeGateway(guard_resp=red_resp)
+    agent_dept = MedMindIntakeAgent(gateway=gw_dept, guard_provider=None)
+    res_d, persisted_d = agent_dept.run(
+        request_id="g_dept_only",
+        session_id="s_dept_only",
+        selected_department="",
+        patient_text="单侧嗡嗡响三天",
+        prior_state={"_guard_config": {**base_cfg, "mode": "dept_only"}},
+        followup_round=3,
+    )
+    assert "_guard_config" not in persisted_d
+    assert res_d.status == "COMPLETED"
+    assert res_d.triage_level == "GREEN"
+    assert any(t.node == "guard_classify" and t.status == "错科提示" for t in res_d.trace)
+    assert any("ent/SKILL.md" in t.summary for t in res_d.trace)
+
+    # off 模式：即便环境变量打开默认 guard，热配置 off 也应立即关闭
+    gw_off = RoutingFakeGateway(guard_resp=red_resp)
+    agent_off = MedMindIntakeAgent(gateway=gw_off, guard_provider=_guard_cfg())
+    res_o, _ = agent_off.run(
+        request_id="g_hot_off",
+        session_id="s_hot_off",
+        selected_department="耳鼻喉科",
+        patient_text="嗓子有点痒",
+        prior_state={"_guard_config": {"mode": "off"}},
+        followup_round=3,
+    )
+    assert len(gw_off.guard_calls) == 0
+    assert res_o.status == "COMPLETED"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { apiFetch, type ProviderItem } from '../api'
+import { apiFetch, type GuardConfig, type GuardMode, type ProviderItem } from '../api'
 import { useAppStore } from '../stores/app'
 import DoctorShell from '../components/DoctorShell.vue'
 
@@ -12,12 +12,76 @@ const showKey = ref(false)
 const testResult = ref<{ ok: boolean; latency_ms: number; message: string } | null>(null)
 const testing = ref(false)
 
+const guard = ref<GuardConfig>({
+  mode: 'off',
+  base_url: 'http://localhost:8001/v1',
+  api_key_masked: '',
+  has_key: false,
+  model: 'mediguard-mini-2b',
+  timeout_s: 5,
+  max_tokens: 256,
+  disable_thinking: true,
+  redact_pii: false,
+})
+const guardDraftKey = ref('')
+const guardShowKey = ref(false)
+const guardTesting = ref(false)
+const guardTestResult = ref<{ ok: boolean; latency_ms: number; message: string } | null>(null)
+
+const GUARD_MODES: { value: GuardMode; label: string }[] = [
+  { value: 'off', label: '关闭' },
+  { value: 'shadow', label: '影子观测' },
+  { value: 'dept_only', label: '仅错科提示' },
+  { value: 'assist', label: '协同防御' },
+]
+
 const current = computed(() => providers.value.find(p => p.provider_id === activeId.value) || providers.value[0])
 
 async function load() {
-  const data = await apiFetch<{ items: ProviderItem[] }>('/api/providers')
+  const [data, guardData] = await Promise.all([
+    apiFetch<{ items: ProviderItem[] }>('/api/providers'),
+    apiFetch<GuardConfig>('/api/guard/config'),
+  ])
   providers.value = data.items
   if (current.value) draftKey.value = current.value.api_key_masked
+  guard.value = guardData
+  guardDraftKey.value = guardData.api_key_masked
+}
+
+async function testGuard() {
+  guardTesting.value = true
+  guardTestResult.value = null
+  try {
+    guardTestResult.value = await apiFetch('/api/guard/test', {
+      method: 'POST',
+      body: JSON.stringify({
+        base_url: guard.value.base_url,
+        api_key: guardDraftKey.value,
+        model: guard.value.model,
+        redact_pii: guard.value.redact_pii,
+      }),
+    })
+  } finally {
+    guardTesting.value = false
+  }
+}
+
+async function saveGuard() {
+  await apiFetch('/api/guard/config', {
+    method: 'PUT',
+    body: JSON.stringify({
+      mode: guard.value.mode,
+      base_url: guard.value.base_url,
+      api_key: guardDraftKey.value.startsWith('•') ? null : guardDraftKey.value,
+      model: guard.value.model,
+      timeout_s: guard.value.timeout_s,
+      max_tokens: guard.value.max_tokens,
+      disable_thinking: guard.value.disable_thinking,
+      redact_pii: guard.value.redact_pii,
+    }),
+  })
+  store.showToast('已保存前置安全守卫热配置')
+  await load()
 }
 
 function selectProvider(id: string) {
@@ -131,6 +195,68 @@ onMounted(load)
         <div class="flex justify-end">
           <button class="btn-mm btn-mm-bark" @click="save">保存配置</button>
         </div>
+      </div>
+    </div>
+
+    <div class="card-mm p-5 sm:p-7 mt-5 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <strong class="text-[18px]">前置安全守卫（MediGuard-Mini · L2）</strong>
+          <div class="text-[12.5px] text-[#755760] mt-0.5">独立仓库可选接入；保存后立即热生效，无需重启 AI 服务。</div>
+        </div>
+        <div class="inline-flex flex-wrap gap-1 p-1 rounded-[12px] bg-[#f9f4f1] border border-[#f0dfd1]">
+          <button
+            v-for="m in GUARD_MODES"
+            :key="m.value"
+            class="px-3 py-1.5 rounded-[9px] text-[12.5px] border-none cursor-pointer transition"
+            :class="guard.mode === m.value ? 'bg-[#28030f] text-[#f9f4f1] font-medium' : 'bg-transparent text-[#755760] hover:bg-[#f6ece4]'"
+            @click="guard.mode = m.value"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[13px] font-medium text-[#755760]">守卫接口地址（OpenAI 兼容）</label>
+          <input v-model="guard.base_url" class="input-mm" placeholder="http://localhost:8001/v1" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="text-[13px] font-medium text-[#755760]">模型名称</label>
+          <input v-model="guard.model" class="input-mm" placeholder="mediguard-mini-2b" />
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[13px] font-medium text-[#755760]">API Key（可选）</label>
+        <div class="flex flex-wrap sm:flex-nowrap gap-2">
+          <input v-model="guardDraftKey" :type="guardShowKey ? 'text' : 'password'" class="input-mm" placeholder="本地服务可留空" />
+          <button class="btn-mm btn-mm-sm" @click="guardShowKey = !guardShowKey">{{ guardShowKey ? '隐藏' : '显示' }}</button>
+          <button class="btn-mm btn-mm-sun btn-mm-sm" :disabled="guardTesting" @click="testGuard">{{ guardTesting ? '探测中…' : '测试契约' }}</button>
+        </div>
+        <div v-if="guardTestResult" class="text-[12.5px] px-3 py-2 rounded-[10px]" :class="guardTestResult.ok ? 'bg-[#eef5ef] text-[#2b6433]' : 'bg-[#fceeed] text-[#b42318]'">
+          {{ guardTestResult.ok ? '契约通过' : '探针失败' }} · {{ guardTestResult.latency_ms }} ms · {{ guardTestResult.message }}
+        </div>
+      </div>
+
+      <div class="flex flex-col">
+        <div class="flex items-center justify-between py-2.5 border-b border-[#f6ece4] text-[13.5px]">
+          <span>关闭思考模式（Qwen3.5 直出 JSON）</span>
+          <button class="w-9 h-[22px] rounded-full border-none cursor-pointer relative transition" :class="guard.disable_thinking ? 'bg-[#28030f]' : 'bg-[#f0dfd1]'" @click="guard.disable_thinking = !guard.disable_thinking">
+            <span class="absolute top-[3px] w-4 h-4 rounded-full bg-white transition-all" :style="{ left: guard.disable_thinking ? '17px' : '3px' }" />
+          </button>
+        </div>
+        <div class="flex items-center justify-between py-2.5 text-[13.5px]">
+          <span>调用守卫前自动脱敏姓名 / 手机 / 证件号</span>
+          <button class="w-9 h-[22px] rounded-full border-none cursor-pointer relative transition" :class="guard.redact_pii ? 'bg-[#28030f]' : 'bg-[#f0dfd1]'" @click="guard.redact_pii = !guard.redact_pii">
+            <span class="absolute top-[3px] w-4 h-4 rounded-full bg-white transition-all" :style="{ left: guard.redact_pii ? '17px' : '3px' }" />
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button class="btn-mm btn-mm-bark" @click="saveGuard">保存守卫配置</button>
       </div>
     </div>
   </DoctorShell>

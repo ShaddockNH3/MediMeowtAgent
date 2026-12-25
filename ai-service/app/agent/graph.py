@@ -83,6 +83,8 @@ class IntakeState(TypedDict, total=False):
     error_note: str | None
     trace: list[dict[str, Any]]
     override_provider: ProviderConfig | None
+    guard_mode: str
+    guard_provider_runtime: ProviderConfig | None
     guard_suggested_dept: str
     guard_risk_tags: list[str]
 
@@ -154,7 +156,11 @@ class MedMindIntakeAgent:
             "check_red_flags",
             lambda s: "red"
             if s.get("triage_level") == "RED"
-            else ("guard" if self.guard_provider is not None else "continue"),
+            else (
+                "guard"
+                if (s.get("guard_provider_runtime") is not None and s.get("guard_mode", "off") != "off")
+                else "continue"
+            ),
             {
                 "red": "escalate_red_flag",
                 "guard": "guard_classify",
@@ -414,27 +420,29 @@ class MedMindIntakeAgent:
         return state
 
     def _node_guard_classify(self, state: IntakeState) -> IntakeState:
-        """可选前置语义守卫（仅在 ENABLE_GUARD=1 时触发）：
-        - 命中 RED 时零云端调用直接旁路急诊；
-        - 非 RED 时向 load_dept_skill 提供软性科室提示；
-        - 超时或异常时静默降级，不打断主流程。
+        """可选前置语义守卫（支持热配置 4 档模式）：
+        - off：不执行；
+        - shadow：影子观测，仅写 Trace 对比记录，不拦截、不传错科提示；
+        - dept_only：仅传递错科建议，不触发急危旁路或升级 YELLOW；
+        - assist：协同防御（L1+L2+L3），命中 RED 旁路云端，非 RED 仍继续过云端 L3 复核。
         """
-        if self.guard_provider is None:
+        guard_cfg = state.get("guard_provider_runtime")
+        mode = str(state.get("guard_mode") or "off")
+        if guard_cfg is None or mode == "off":
             return state
         t0 = time.perf_counter()
-        # 本地/院内守卫默认不脱敏（redact_pii=False）；多轮对话时保留全部已采集症状证据，避免仅看单句追问回答
         patient_evs = [
             e.get("content", "")
             for e in state.get("evidences", [])
             if e.get("kind") in {"patient_text", "followup_answer", "questionnaire"}
         ]
         source_text = " ".join(x for x in patient_evs if x).strip()
-        if not self.guard_provider.redact_pii and len(patient_evs) <= 1 and (state.get("patient_text") or "").strip():
+        if not guard_cfg.redact_pii and len(patient_evs) <= 1 and (state.get("patient_text") or "").strip():
             source_text = (state.get("patient_text") or "").strip()
 
         decision, elapsed_ms, err = run_guard_classify(
             self.gateway,
-            self.guard_provider,
+            guard_cfg,
             patient_text=source_text,
             selected_department=state.get("selected_department", ""),
             department_options=self.skills.list_departments(),
@@ -443,8 +451,28 @@ class MedMindIntakeAgent:
             self._emit(state, "guard_classify", "降级跳过", t0, f"守卫未生效（{err or 'unknown'}），继续主流程。")
             return state
 
+        detail = {
+            "mode": mode,
+            "model": guard_cfg.model,
+            "triage_level": decision.triage_level,
+            "suggested_department": decision.suggested_department,
+            "department_match": decision.department_match,
+            "risk_tags": list(decision.risk_tags),
+        }
+        if mode == "shadow":
+            hint = f"影子观测：级别 {decision.triage_level}"
+            if decision.suggested_department:
+                hint += f"，推荐「{decision.suggested_department}」"
+            self._emit(state, "guard_classify", "影子观测", t0, f"{hint}（{elapsed_ms}ms，不拦截）", detail=detail)
+            return state
+
         state["guard_suggested_dept"] = decision.suggested_department
         state["guard_risk_tags"] = list(decision.risk_tags)
+        if mode == "dept_only":
+            hint = f"仅错科提示：推荐「{decision.suggested_department or '未指定'}」"
+            self._emit(state, "guard_classify", "错科提示", t0, f"{hint}（{elapsed_ms}ms，急诊由 L1+L3 负责）", detail=detail)
+            return state
+
         if decision.triage_level == "RED":
             title = decision.red_flag_title or "守卫语义识别高危信号"
             hit = RedFlagHit(
@@ -458,7 +486,7 @@ class MedMindIntakeAgent:
             hits = list(state.get("red_flags") or [])
             hits.append(hit.model_dump())
             state["red_flags"] = hits
-            self._emit(state, "guard_classify", "命中急危", t0, f"{title}（{elapsed_ms}ms，旁路云端）")
+            self._emit(state, "guard_classify", "命中急危", t0, f"{title}（{elapsed_ms}ms，旁路云端）", detail=detail)
             return state
 
         if decision.triage_level == "YELLOW" and state.get("triage_level") == "GREEN":
@@ -468,7 +496,7 @@ class MedMindIntakeAgent:
             hint += f"，推荐「{decision.suggested_department}」"
         if decision.risk_tags:
             hint += f"，标签：{'/'.join(decision.risk_tags[:3])}"
-        self._emit(state, "guard_classify", "通过", t0, f"{hint}（{elapsed_ms}ms）")
+        self._emit(state, "guard_classify", "通过", t0, f"{hint}（{elapsed_ms}ms）", detail=detail)
         return state
 
     def _node_escalate(self, state: IntakeState) -> IntakeState:
@@ -1262,6 +1290,32 @@ class MedMindIntakeAgent:
     ) -> tuple[IntakeTurnResult, dict[str, Any]]:
         self._event_cb = event_cb
         base = dict(prior_state or {})
+        raw_guard_cfg = base.pop("_guard_config", None)
+        guard_mode = "assist" if self.guard_provider is not None else "off"
+        guard_runtime: ProviderConfig | None = self.guard_provider
+        if isinstance(raw_guard_cfg, dict):
+            req_mode = str(raw_guard_cfg.get("mode") or "off").strip()
+            if req_mode == "off":
+                guard_mode = "off"
+                guard_runtime = None
+            elif req_mode in {"shadow", "dept_only", "assist"} and str(raw_guard_cfg.get("base_url") or "").strip():
+                guard_mode = req_mode
+                disable_think = bool(raw_guard_cfg.get("disable_thinking", True))
+                guard_runtime = ProviderConfig(
+                    provider_id="guard",
+                    name="前置分诊守卫（MediGuard-Mini）",
+                    base_url=str(raw_guard_cfg["base_url"]).strip(),
+                    api_key=str(raw_guard_cfg.get("api_key") or "EMPTY"),
+                    model=str(raw_guard_cfg.get("model") or "mediguard-mini-2b").strip(),
+                    supports_vision=False,
+                    redact_pii=bool(raw_guard_cfg.get("redact_pii", False)),
+                    enabled=True,
+                    timeout_s=float(raw_guard_cfg.get("timeout_s") or 5.0),
+                    allow_failover=False,
+                    max_tokens=int(raw_guard_cfg.get("max_tokens") or 256),
+                    extra_body={"chat_template_kwargs": {"enable_thinking": False}} if disable_think else {},
+                )
+
         questionnaire = {
             str(k): str(v)
             for k, v in (base.get("questionnaire") or {}).items()
@@ -1295,6 +1349,8 @@ class MedMindIntakeAgent:
             "revision_count": 0,
             "trace": [],
             "override_provider": override_provider,
+            "guard_mode": guard_mode,
+            "guard_provider_runtime": guard_runtime,
         }
         try:
             final_state = self.graph.invoke(init)

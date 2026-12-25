@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from app.config import DATABASE_URL
@@ -115,6 +115,23 @@ class ProviderConfigRow(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     redact_pii: Mapped[bool] = mapped_column(Boolean, default=True)
     note: Mapped[str] = mapped_column(String(200), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class GuardConfigRow(Base):
+    """L2 前置安全守卫（MediGuard-Mini）热配置（无需重启 ai-service 即可切换模式）。"""
+
+    __tablename__ = "guard_configs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default="default")
+    mode: Mapped[str] = mapped_column(String(20), default="off")  # off | shadow | dept_only | assist
+    base_url: Mapped[str] = mapped_column(String(255), default="http://localhost:8001/v1")
+    api_key: Mapped[str] = mapped_column(String(255), default="")
+    model: Mapped[str] = mapped_column(String(100), default="mediguard-mini-2b")
+    timeout_s: Mapped[float] = mapped_column(Float, default=5.0)
+    max_tokens: Mapped[int] = mapped_column(Integer, default=256)
+    disable_thinking: Mapped[bool] = mapped_column(Boolean, default=True)
+    redact_pii: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
 

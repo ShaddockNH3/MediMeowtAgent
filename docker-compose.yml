@@ -37,3 +37,23 @@ services:
     depends_on:
       - backend
     command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"]
+
+  # 可选前置安全守卫 Sidecar（默认不启动；需启用时执行: docker compose --profile guard up -d）
+  # 权重建议从独立仓库 MediGuard-Mini / Hugging Face Hub 拉取后挂载至 ./models/mediguard-mini-2b
+  mediguard:
+    image: vllm/vllm-openai:latest
+    profiles: ["guard"]
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./models:/models:ro
+    command:
+      - "--model"
+      - "${GUARD_MODEL_PATH:-/models/mediguard-mini-2b}"
+      - "--served-model-name"
+      - "${GUARD_MODEL:-mediguard-mini-2b}"
+      - "--port"
+      - "8001"
+      - "--max-model-len"
+      - "2048"
+    restart: unless-stopped

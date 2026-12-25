@@ -175,6 +175,38 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
         cfg = _to_override(request.provider)
         if cfg is None:
             return pb2.ProviderTestResponse(ok=False, latency_ms=0, message="缺少服务商参数")
+        if cfg.provider_id == "guard":
+            from app.tools.guard import run_guard_classify
+
+            guard_cfg = ProviderConfig(
+                provider_id="guard",
+                name="前置分诊守卫（MediGuard-Mini）",
+                base_url=cfg.base_url,
+                api_key=cfg.api_key or "EMPTY",
+                model=cfg.model or "mediguard-mini-2b",
+                supports_vision=False,
+                redact_pii=cfg.redact_pii,
+                enabled=True,
+                timeout_s=5.0,
+                allow_failover=False,
+                max_tokens=256,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+            )
+            dec, latency_ms, err = run_guard_classify(
+                self.gateway,
+                guard_cfg,
+                patient_text="咽喉痛三天，没有胸闷心慌。",
+                selected_department="心内科",
+                department_options=self.skills.list_departments(),
+            )
+            if dec is None:
+                return pb2.ProviderTestResponse(ok=False, latency_ms=latency_ms, model=guard_cfg.model, message=f"契约探针失败：{err or 'invalid_json'}")
+            return pb2.ProviderTestResponse(
+                ok=True,
+                latency_ms=latency_ms,
+                model=guard_cfg.model,
+                message=f"契约校验通过：triage={dec.triage_level}, suggested={dec.suggested_department}, match={dec.department_match}",
+            )
         if not cfg.api_key:
             for p in self.gateway.providers:
                 if p.provider_id == cfg.provider_id and p.api_key:
