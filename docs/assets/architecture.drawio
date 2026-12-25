@@ -1,0 +1,58 @@
+<mxfile host="app.diagrams.net" modified="2026-12-26T00:00:00.000Z" agent="MediMeowtAgent" version="24.0.0" type="device">
+  <diagram id="medmind-arch" name="MedMind 架构总览">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1160" pageHeight="460" background="#f8f5f6">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="MedMind（MediMeowtAgent）系统架构与三层安全守卫" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;fontColor=#2f2428;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="600" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="fe" value="前端 Vue 3&#xa;Nginx :5173 (SSE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e5c8cf;strokeWidth=1.5;fontColor=#2f2428;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="130" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="be" value="业务后端 FastAPI&#xa;:8000 (JWT / SQLite)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e5c8cf;strokeWidth=1.5;fontColor=#2f2428;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="250" y="130" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ai_box" value="AI gRPC 服务（:50051 · LangGraph）" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#fff8f9;strokeColor=#d99aa8;strokeWidth=1.5;dashed=1;fontColor=#7a3e4d;fontSize=12;fontStyle=1;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="480" y="70" width="640" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="pii" value="隐私脱敏&#xa;PII Redaction" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e5c8cf;fontColor=#2f2428;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="510" y="135" width="130" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="L1 硬规则 (0ms)&#xa;ESI 否定与转折" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d97b8f;strokeWidth=1.5;fontColor=#2f2428;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="680" y="135" width="140" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" value="L2 MediGuard&#xa;Qwen3.5-4B GRPO&#xa;(:8001 vLLM / MLX)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f4;strokeColor=#c95d75;strokeWidth=1.8;fontColor=#2f2428;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="130" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="er" value="命中 RED → 立即急诊分流（旁路主模型）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce8ec;strokeColor=#c95d75;fontColor=#8f243b;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="680" y="265" width="240" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" value="L3 云端主模型&#xa;追问 / 错科提醒 / SOAP（Plan 留白）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9fb2c7;strokeWidth=1.5;fontColor=#2f2428;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="940" y="265" width="160" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="REST / SSE" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9c7a84;fontSize=11;fontColor=#665056;" edge="1" source="fe" target="be" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="gRPC" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9c7a84;fontSize=11;fontColor=#665056;" edge="1" source="be" target="pii" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9c7a84;" edge="1" source="pii" target="l1" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="非 RED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#9c7a84;fontSize=11;fontColor=#665056;" edge="1" source="l1" target="l2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="RED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#c95d75;fontSize=11;fontColor=#8f243b;" edge="1" source="l1" target="er" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="RED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#c95d75;fontSize=11;fontColor=#8f243b;" edge="1" source="l2" target="er" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="非 RED" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5d7894;fontSize=11;fontColor=#3a5570;" edge="1" source="l2" target="l3" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
