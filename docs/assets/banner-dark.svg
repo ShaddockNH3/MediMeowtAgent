@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+  <title>MedMind — 面向常规非急诊普通门诊的多模态预问诊 Agent</title>
+  <defs>
+    <linearGradient id="bg-medimeowtagent_dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#151116"/>
+      <stop offset="100%" stop-color="#1d151b"/>
+    </linearGradient>
+    <radialGradient id="glow1-medimeowtagent_dark" cx="14%" cy="12%" r="55%">
+      <stop offset="0%" stop-color="#d96c84" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#d96c84" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2-medimeowtagent_dark" cx="92%" cy="90%" r="48%">
+      <stop offset="0%" stop-color="#8a60c9" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#8a60c9" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots-medimeowtagent_dark" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#ffffff" fill-opacity="0.06"/>
+    </pattern>
+    <clipPath id="clip-medimeowtagent_dark">
+      <rect x="0" y="0" width="1200" height="320" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clip-medimeowtagent_dark)">
+    <rect width="1200" height="320" fill="url(#bg-medimeowtagent_dark)"/>
+    <rect width="1200" height="320" fill="url(#dots-medimeowtagent_dark)"/>
+    <rect width="1200" height="320" fill="url(#glow1-medimeowtagent_dark)"/>
+    <rect width="1200" height="320" fill="url(#glow2-medimeowtagent_dark)"/>
+    <rect x="0" y="0" width="8" height="320" fill="#e87a93"/>
+  </g>
+  <rect x="1" y="1" width="1198" height="318" rx="21" fill="none" stroke="#3d2c34" stroke-width="1.5"/>
+
+  <!-- Left Title Block -->
+  <circle cx="64" cy="70" r="4.5" fill="#e87a93"/>
+  <text x="79" y="75" font-size="15" font-weight="600" letter-spacing="0.3" fill="#cf95a5" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace">ShaddockNH3 / MediMeowtAgent</text>
+
+  <text x="58" y="142" font-size="56" font-weight="800" letter-spacing="-1" fill="#f8eff2">MedMind</text>
+  <text x="58" y="184" font-size="21" font-weight="600" fill="#decbd2">面向常规非急诊普通门诊的多模态预问诊 Agent</text>
+  <text x="58" y="212" font-size="14.5" font-weight="500" fill="#a8919a">三层安全守卫 · 隐私脱敏 · 可溯源 SOAP · 一键 Docker</text>
+
+  <!-- Tech Tags -->
+  <rect x="58" y="236" width="135" height="32" rx="16" fill="#271b21" stroke="#4a333e" stroke-width="1"/><text x="125.5" y="257" font-size="13" font-weight="600" text-anchor="middle" fill="#f3b0c0">Python + Vue 3</text><rect x="205" y="236" width="135" height="32" rx="16" fill="#271b21" stroke="#4a333e" stroke-width="1"/><text x="272.5" y="257" font-size="13" font-weight="600" text-anchor="middle" fill="#f3b0c0">FastAPI / gRPC</text><rect x="352" y="236" width="96" height="32" rx="16" fill="#271b21" stroke="#4a333e" stroke-width="1"/><text x="400.0" y="257" font-size="13" font-weight="600" text-anchor="middle" fill="#f3b0c0">LangGraph</text><rect x="460" y="236" width="73" height="32" rx="16" fill="#271b21" stroke="#4a333e" stroke-width="1"/><text x="496.5" y="257" font-size="13" font-weight="600" text-anchor="middle" fill="#f3b0c0">Docker</text>
+
+  <!-- Right Stats Card -->
+  <rect x="844" y="36" width="308" height="248" rx="18" fill="#1c151a" stroke="#3a2931" stroke-width="1.5"/>
+  <rect x="876" y="36" width="52" height="3.5" rx="1.75" fill="#e87a93"/>
+  <text x="876" y="84" font-size="22" font-weight="800" fill="#f5d7de">3 层</text><text x="876" y="106" font-size="12.5" font-weight="500" fill="#ad949e">隐私脱敏 · L1 · L2 · L3</text><line x1="876" y1="126" x2="1120" y2="126" stroke="#34242b" stroke-width="1"/><text x="876" y="158" font-size="22" font-weight="800" fill="#f5d7de">97.6%</text><text x="876" y="180" font-size="12.5" font-weight="500" fill="#ad949e">急危召回 (41/42)</text><line x1="876" y1="200" x2="1120" y2="200" stroke="#34242b" stroke-width="1"/><text x="876" y="232" font-size="22" font-weight="800" fill="#f5d7de">Plan 留白</text><text x="876" y="254" font-size="12.5" font-weight="500" fill="#ad949e">仅辅问诊 · 零确诊</text>
+</svg>

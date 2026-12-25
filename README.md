@@ -3,7 +3,11 @@
 > 面向常规非急诊普通门诊的多模态预问诊 Agent —— 三层安全守卫，隐私脱敏，一键部署。
 
 <p align="center">
-  <img src="https://socialify.git.ci/ShaddockNH3/MediMeowtAgent/image?custom_language=Python%20%2B%20Vue&amp;custom_description=%E9%9D%A2%E5%90%91%E6%99%AE%E9%80%9A%E9%97%A8%E8%AF%8A%E7%9A%84%E5%A4%9A%E6%A8%A1%E6%80%81%E9%A2%84%E9%97%AE%E8%AF%8A+Agent+%E2%80%94+%E4%B8%89%E5%B1%82%E5%AE%89%E5%85%A8%E5%AE%88%E5%8D%AB%C2%B7%E4%B8%80%E9%94%AE+Docker+%E9%83%A8%E7%BD%B2&amp;description=1&amp;font=JetBrains+Mono&amp;forks=1&amp;issues=1&amp;language=1&amp;name=1&amp;owner=1&amp;stargazers=1&amp;theme=Auto" width="640" height="320" alt="MedMind" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/banner-light.svg" />
+    <img src="./docs/assets/banner-light.svg" width="820" alt="MedMind" />
+  </picture>
 </p>
 
 <p align="center">
@@ -34,8 +38,6 @@ MedMind 是面向普通门诊预约与候诊阶段的预问诊辅助系统，用
 ## 🧭 架构总览
 
 ![MedMind 系统架构与三层安全守卫](docs/assets/architecture.svg)
-
-可编辑源文件：[docs/assets/architecture.drawio](./docs/assets/architecture.drawio)（可用 draw.io 或 VS Code Draw.io 插件直接打开调整）。
 
 ## ✨ 核心能力
 

@@ -13,7 +13,6 @@
 
   <rect width="1120" height="380" rx="18" fill="#f8f5f6"/>
   <text x="36" y="42" font-size="16" font-weight="700" fill="#2f2428">MedMind（MediMeowtAgent）系统架构与三层安全守卫</text>
-  <text x="1084" y="42" font-size="12" text-anchor="end" fill="#8a747c">Editable: docs/assets/architecture.drawio</text>
 
   <!-- Frontend -->
   <rect x="36" y="138" width="150" height="84" rx="14" fill="#ffffff" stroke="#e4c7ce" stroke-width="1.5"/>
