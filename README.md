@@ -11,23 +11,29 @@
 
 ## 一键 Docker 部署
 
-```bash
-cp .env.example .env          # 填入 ZHIPU_API_KEY 或 DEEPSEEK_API_KEY
-docker compose up -d --build  # 仅启动前端、后端和 AI 服务（CPU / macOS 通用）
-```
-
-Linux NVIDIA GPU 用户可加 `--profile guard` 一起拉起本地 L2 守卫（vLLM 首次启动会自动从 Hugging Face 下载并缓存 `ShaddockNH3/mediguard-mini-4b-grpo` 到 `hf_cache` 卷，无需手动下载权重）：
+### Linux（NVIDIA GPU，前后端 + AI + 本地 4B 守卫）
 
 ```bash
-# 在 .env 中设置 ENABLE_GUARD=1（国内加速可选 HF_ENDPOINT=https://hf-mirror.com）
+cp .env.example .env          # 填入 ZHIPU_API_KEY 或 DEEPSEEK_API_KEY，并设 ENABLE_GUARD=1
+# 国内拉取 Hugging Face 权重可在 .env 里加 HF_ENDPOINT=https://hf-mirror.com
 docker compose --profile guard up -d --build
 ```
+
+vLLM 首次启动会自动从 Hugging Face 下载并缓存 `ShaddockNH3/mediguard-mini-4b-grpo` 到 `hf_cache` 卷；6–8 GB 显存如需 4-bit 可给 `vllm` 命令加上 `--quantization bitsandbytes --load-format bitsandbytes`。无 GPU 服务器去掉 `--profile guard` 即可。
+
+### macOS（Apple Silicon，Docker + 原生 4-bit Metal）
+
+```bash
+cp .env.example .env          # 填入 ZHIPU_API_KEY 或 DEEPSEEK_API_KEY
+docker compose up -d --build  # 启动前端、后端和 AI 服务
+chmod +x scripts/serve_guard_mac.sh && ./scripts/serve_guard_mac.sh  # 宿主机起 4-bit 守卫 (:8001)
+```
+
+启动后在后台「模型网关 -> 前置守卫」填写 `http://host.docker.internal:8001/v1`，模型名称填终端打印的本地 4-bit 目录路径，并点击连通测试。
 
 - 前端：`http://localhost:5173`
 - 接口文档：`http://localhost:8000/docs`
 - 演示账号：患者 `13800000001`、医生 `D-1001`（密码均为 `medmind123`）
-
-macOS 用户可在宿主机用 MLX 或 llama.cpp 在 8001 端口起兼容服务，然后在后台「模型网关 -> 前置守卫」填写 `http://host.docker.internal:8001/v1`。
 
 ## 本地源码开发
 
