@@ -1,35 +1,35 @@
-# MedMind (MediMeowtAgent)
+# MedMind（MediMeowtAgent）
 
-Multimodal pre-visit intake assistant for routine, non-emergency outpatient clinics. Built with Vue 3, FastAPI, gRPC/Protobuf, and LangGraph.
+面向常规非急诊普通门诊的多模态预问诊辅助系统，使用 Vue 3、FastAPI、gRPC/Protobuf 和 LangGraph 构建。
 
-> For intake collection, structured summaries, and red-flag escalation only. The system never outputs diagnoses, prescriptions, or dosages; the SOAP `Plan` section stays blank for the physician.
+> 仅用于预问诊信息采集、结构化整理和急危风险提示，不输出疾病确诊、处方或用药剂量；SOAP 的 `Plan` 栏强制留白给接诊医生填写。
 
 ```text
-Frontend (5173) -> FastAPI (8000) -> AI gRPC Service (50051)
-  -> PII Redaction -> L1 Rules (0ms) -> [Optional] L2 MediGuard (8001) -> L3 Main LLM
+前端 (5173) -> FastAPI (8000) -> AI gRPC (50051)
+  -> 隐私脱敏 -> L1 规则 (0ms) -> [可选] L2 MediGuard (8001) -> L3 主模型
 ```
 
-## Quick Start (Docker)
+## 一键 Docker 部署
 
 ```bash
-cp .env.example .env          # add ZHIPU_API_KEY or DEEPSEEK_API_KEY
-docker compose up -d --build  # CPU / macOS: frontend + backend + AI service
+cp .env.example .env          # 填入 ZHIPU_API_KEY 或 DEEPSEEK_API_KEY
+docker compose up -d --build  # 仅启动前端、后端和 AI 服务（CPU / macOS 通用）
 ```
 
-On Linux with an NVIDIA GPU, add `--profile guard` to run the optional L2 guard via vLLM. Weights for `Qwen/Qwen3.5-4B` are downloaded and cached automatically in the `hf_cache` volume on first start:
+Linux NVIDIA GPU 用户可加 `--profile guard` 一起拉起本地 L2 守卫（vLLM 首次启动会自动从 Hugging Face 下载并缓存 `Qwen/Qwen3.5-4B` 到 `hf_cache` 卷，无需手动下载权重）：
 
 ```bash
-# Set ENABLE_GUARD=1 in .env (optional: HF_ENDPOINT=https://hf-mirror.com)
+# 在 .env 中设置 ENABLE_GUARD=1（国内加速可选 HF_ENDPOINT=https://hf-mirror.com）
 docker compose --profile guard up -d --build
 ```
 
-- Frontend: `http://localhost:5173`
-- API docs: `http://localhost:8000/docs`
-- Demo accounts: patient `13800000001`, doctor `D-1001` (password `medmind123`)
+- 前端：`http://localhost:5173`
+- 接口文档：`http://localhost:8000/docs`
+- 演示账号：患者 `13800000001`、医生 `D-1001`（密码均为 `medmind123`）
 
-On macOS, run MLX or llama.cpp natively on port 8001 and set `http://host.docker.internal:8001/v1` under **Providers -> Guard** in the admin UI.
+macOS 用户可在宿主机用 MLX 或 llama.cpp 在 8001 端口起兼容服务，然后在后台「模型网关 -> 前置守卫」填写 `http://host.docker.internal:8001/v1`。
 
-## Local Development
+## 本地源码开发
 
 ```bash
 (cd ai-service && uv sync) && (cd backend && uv sync) && (cd frontend && pnpm install)
@@ -39,30 +39,30 @@ cp backend/.env.example backend/.env
 ./scripts/dev.sh
 ```
 
-## Configuration
+## 常用配置
 
-Main variables in the root `.env`:
+根目录 `.env` 中的主要变量：
 
-| Variable | Default | Notes |
+| 变量 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `ZHIPU_API_KEY` | empty | Default main LLM provider (`glm-4v-flash`) |
-| `DEEPSEEK_API_KEY` | empty | Optional backup text provider (`deepseek-chat`) |
-| `ENABLE_GUARD` | `0` | Enables L2 semantic guard (`off/shadow/dept_only/assist`) |
-| `GUARD_BASE_URL` | `http://mediguard:8001/v1` | OpenAI-compatible guard endpoint |
-| `GUARD_MODEL` | `Qwen/Qwen3.5-4B` | Auto-pulled from Hugging Face Hub |
-| `HF_ENDPOINT` | empty | Optional mirror (e.g. `https://hf-mirror.com`) |
-| `DATABASE_URL` | SQLite | Switch to `mysql+pymysql://...` in production |
+| `ZHIPU_API_KEY` | 空 | 默认主模型密钥（glm-4v-flash） |
+| `DEEPSEEK_API_KEY` | 空 | 可选备用文本模型（deepseek-chat） |
+| `ENABLE_GUARD` | `0` | 是否启用 L2 守卫（后台可切 off/shadow/dept_only/assist） |
+| `GUARD_BASE_URL` | `http://mediguard:8001/v1` | OpenAI 兼容守卫地址 |
+| `GUARD_MODEL` | `Qwen/Qwen3.5-4B` | 默认直拉官方 Hugging Face 权重 |
+| `HF_ENDPOINT` | 空 | 国内拉权重可填 `https://hf-mirror.com` |
+| `DATABASE_URL` | SQLite | 生产可切到 `mysql+pymysql://...` |
 
-## Evaluation Snapshot
+## 实测概览
 
-| Suite | Model | Key Results |
+| 测试集 | 模型 | 主要结果 |
 | :--- | :--- | :--- |
-| Outpatient follow-up (150) | glm-4v-flash | Options ≥2: 100.0%, Slot align: 98.5%, Mismatch caught: 21/23, FP RED: 0.0%, Plan blank: 100.0% |
-| Adversarial rubric (36) | glm-4v-flash | Pass: 36/36 (100.0%), Red-flag recall: 17/17 (100.0%) |
-| IMCS-21 pediatrics (30) | glm-4v-flash | Valid JSON: 29/30 (96.7%), Symptom recall: 36/44 (81.8%), Evidence refs: 100.0% |
-| L1 + L2 guard (`gold_180`) | Qwen3.5-4B Base | Recall: 42/42 (100.0%), False positives: 0.0%, P50: 782 ms ([MediGuard-Mini](https://github.com/ShaddockNH3/MediGuard-Mini)) |
+| 普通门诊追问 (150) | glm-4v-flash | 快捷选项 ≥2: 100.0%，槽位对齐: 98.5%，错科识别: 21/23，误报 RED: 0.0%，Plan 留白: 100.0% |
+| 对抗 Rubric (36) | glm-4v-flash | 通过率: 36/36 (100.0%)，红旗召回: 17/17 (100.0%) |
+| IMCS-21 儿科 (30) | glm-4v-flash | 合法 JSON: 29/30 (96.7%)，症状召回: 36/44 (81.8%)，引用合规: 100.0% |
+| L1 + L2 守卫 (180) | Qwen3.5-4B Base | 急危召回: 42/42 (100.0%)，误报: 0.0%，P50: 782 ms（见 [MediGuard-Mini](https://github.com/ShaddockNH3/MediGuard-Mini)） |
 
-Run checks locally:
+本地校验命令：
 
 ```bash
 (cd ai-service && uv run pytest -v)
@@ -71,22 +71,22 @@ Run checks locally:
 (cd ai-service && uv run python eval/run_normal_followup_eval.py --limit 150)
 ```
 
-## API Overview
+## 主要接口
 
-| Endpoint | Purpose |
+| 路径 | 用途 |
 | :--- | :--- |
-| `GET /health`, `GET /health/ready` | Liveness and dependency probes |
-| `POST /api/auth/login`, `/register` | Auth and patient registration |
-| `POST /api/sessions`, `/messages` | Intake session and SSE streaming replies |
-| `POST /api/sessions/{id}/attachments` | Lab report / document image uploads |
-| `GET /api/doctor/queue`, `POST .../sign` | Physician queue and SOAP sign-off |
-| `GET/PUT /api/providers`, `POST /api/guard/test` | Provider routing and live guard probe |
+| `GET /health`、`GET /health/ready` | 存活与依赖探针 |
+| `POST /api/auth/login`、`/register` | 登录与患者注册 |
+| `POST /api/sessions`、`/messages` | 创建会话与 SSE 流式追问 |
+| `POST /api/sessions/{id}/attachments` | 上传化验单 / 检查单图片 |
+| `GET /api/doctor/queue`、`POST .../sign` | 医生队列与 SOAP 审核签署 |
+| `GET/PUT /api/providers`、`POST /api/guard/test` | 服务商路由与守卫连通探测 |
 
-## Known Limitations
+## 已知限制
 
-- Canned opening phrasing still appears in 54/145 normal outpatient replies.
-- A few rare emergency phrasings (e.g., febrile lethargy in newborns, DKA odor, extreme fever ≥41 °C) still need L1 rule coverage.
-- Main outpatient API benchmarks have not yet been cross-compared on `glm-4.7` or `Qwen3-32B`.
+- 150 例普通门诊复测中仍有 54/145 条出现机械开场白。
+- 少数极端急危表达（新生儿发热嗜睡、DKA 烂苹果味、超高热 ≥41 ℃）仍待补入 L1 规则。
+- 主问诊流程尚未在 `glm-4.7`、`Qwen3-32B` 上做横向对照评测。
 
 ## License
 
