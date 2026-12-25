@@ -1,7 +1,5 @@
 # MedMind（MediMeowtAgent）
 
-> 面向常规非急诊普通门诊的多模态预问诊 Agent —— 三层安全守卫，隐私脱敏，一键部署。
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg" />
@@ -11,11 +9,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&amp;logoColor=white" alt="Vue 3" />
-  <img src="https://img.shields.io/badge/FastAPI-gRPC-009688?logo=fastapi&amp;logoColor=white" alt="FastAPI and gRPC" />
-  <img src="https://img.shields.io/badge/LangGraph-Agent-1C3C3C" alt="LangGraph" />
+  <img src="https://img.shields.io/badge/Python-%3E%3D3.11-3776AB?logo=python&amp;logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&amp;logoColor=white" alt="Vue 3.5" />
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&amp;logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/gRPC-244C5A" alt="gRPC" />
+  <img src="https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&amp;logoColor=white" alt="LangGraph" />
   <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&amp;logoColor=white" alt="Docker ready" />
-  <img src="https://img.shields.io/badge/License-MIT-d97b8f" alt="MIT License" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-d97b8f" alt="MIT License" /></a>
 </p>
 
 <p align="center">
