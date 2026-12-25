@@ -92,7 +92,7 @@ def _seed_defaults() -> None:
             ("glm", "智谱 GLM", "https://open.bigmodel.cn/api/paas/v4", "glm-4v-flash", True, True, "默认主模型（视觉 + 文本），留空密钥回落环境变量。"),
             ("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", False, True, "备用文本路由，主模型异常时自动切换。"),
             ("ollama", "本地 Ollama", "http://localhost:11434/v1", "qwen2.5:7b", False, False, "本地离线兜底服务。"),
-            ("vllm", "本地 vLLM", "http://localhost:8001/v1", "mediguard-mini-2b", False, False, "预留用于 MediGuard-Mini（2B 微调模型，配合 L1+L3 三层防御）回接对比（避开后端 8000 端口）。"),
+            ("vllm", "本地 vLLM", "http://localhost:8001/v1", "Qwen/Qwen3.5-4B", False, False, "预留用于 MediGuard-Mini（默认推荐零微调 Qwen/Qwen3.5-4B；超轻量错科分诊可选 ShaddockNH3/mediguard-mini-2b）。"),
             ("custom", "自定义 OpenAI 兼容", "https://api.example.com/v1", "custom-model", False, True, "任意兼容 Chat Completions 接口的服务商。"),
         ]
         for pid, name, base, model, en, rd, note in defaults:
@@ -117,7 +117,7 @@ def _seed_defaults() -> None:
                     mode="off",
                     base_url="http://localhost:8001/v1",
                     api_key="",
-                    model="mediguard-mini-2b",
+                    model="Qwen/Qwen3.5-4B",
                     timeout_s=5.0,
                     max_tokens=256,
                     disable_thinking=True,
@@ -1203,7 +1203,7 @@ def get_guard_config(doctor: dict = Depends(require_doctor), db: Session = Depen
             "base_url": "http://localhost:8001/v1",
             "api_key_masked": "",
             "has_key": False,
-            "model": "mediguard-mini-2b",
+            "model": "Qwen/Qwen3.5-4B",
             "timeout_s": 5.0,
             "max_tokens": 256,
             "disable_thinking": True,
@@ -1226,7 +1226,7 @@ class UpdateGuardConfigRequest(BaseModel):
     mode: str = "off"
     base_url: str = "http://localhost:8001/v1"
     api_key: str | None = None
-    model: str = "mediguard-mini-2b"
+    model: str = "Qwen/Qwen3.5-4B"
     timeout_s: float = Field(default=5.0, ge=0.5, le=30.0)
     max_tokens: int = Field(default=256, ge=64, le=1024)
     disable_thinking: bool = True
@@ -1246,7 +1246,7 @@ def update_guard_config(body: UpdateGuardConfigRequest, doctor: dict = Depends(r
     row.base_url = body.base_url.strip()
     if body.api_key is not None and not body.api_key.startswith("•"):
         row.api_key = body.api_key.strip()
-    row.model = body.model.strip() or "mediguard-mini-2b"
+    row.model = body.model.strip() or "Qwen/Qwen3.5-4B"
     row.timeout_s = float(body.timeout_s)
     row.max_tokens = int(body.max_tokens)
     row.disable_thinking = bool(body.disable_thinking)
@@ -1258,7 +1258,7 @@ def update_guard_config(body: UpdateGuardConfigRequest, doctor: dict = Depends(r
 class TestGuardRequest(BaseModel):
     base_url: str = "http://localhost:8001/v1"
     api_key: str = ""
-    model: str = "mediguard-mini-2b"
+    model: str = "Qwen/Qwen3.5-4B"
     redact_pii: bool = False
 
 
@@ -1274,7 +1274,7 @@ def test_guard_contract(body: TestGuardRequest, doctor: dict = Depends(require_d
             "provider_id": "guard",
             "base_url": body.base_url,
             "api_key": key or "EMPTY",
-            "model": body.model.strip() or "mediguard-mini-2b",
+            "model": body.model.strip() or "Qwen/Qwen3.5-4B",
             "redact_pii": body.redact_pii,
         }
     )

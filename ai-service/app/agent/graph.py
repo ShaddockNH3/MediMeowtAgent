@@ -1379,7 +1379,7 @@ class MedMindIntakeAgent:
                     name="前置分诊守卫（MediGuard-Mini）",
                     base_url=str(raw_guard_cfg["base_url"]).strip(),
                     api_key=str(raw_guard_cfg.get("api_key") or "EMPTY"),
-                    model=str(raw_guard_cfg.get("model") or "mediguard-mini-2b").strip(),
+                    model=str(raw_guard_cfg.get("model") or "Qwen/Qwen3.5-4B").strip(),
                     supports_vision=False,
                     redact_pii=bool(raw_guard_cfg.get("redact_pii", False)),
                     enabled=True,

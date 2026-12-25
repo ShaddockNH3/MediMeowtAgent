@@ -11,6 +11,13 @@ services:
     environment:
       - AI_GRPC_HOST=0.0.0.0
       - AI_GRPC_PORT=50051
+      - ZHIPU_API_KEY=${ZHIPU_API_KEY:-}
+      - ZHIPU_VISION_MODEL=${ZHIPU_VISION_MODEL:-glm-4v-flash}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
+      - ENABLE_GUARD=${ENABLE_GUARD:-0}
+      - GUARD_BASE_URL=${GUARD_BASE_URL:-http://mediguard:8001/v1}
+      - GUARD_MODEL=${GUARD_MODEL:-Qwen/Qwen3.5-4B}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -36,6 +43,7 @@ services:
         required: false
     environment:
       - AI_GRPC_TARGET=ai-service:50051
+      - SECRET_KEY=${SECRET_KEY:-change-this-secret-in-production}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -73,22 +81,36 @@ services:
       start_period: 5s
     restart: unless-stopped
 
-  # 可选前置安全守卫 Sidecar（仅 Linux NVIDIA GPU 环境；macOS 请原生运行 MLX / llama.cpp 后在管理后台填写 http://host.docker.internal:8001/v1）
-  # 权重建议从独立仓库 MediGuard-Mini / Hugging Face Hub 拉取后挂载至 ./models/mediguard-mini-2b
+  # 可选 L2 前置安全守卫 Sidecar（Linux NVIDIA GPU：docker compose --profile guard up -d --build）
+  # 首次启动自动从 Hugging Face Hub 下载并缓存权重至 hf_cache 卷（无需手动下权重）
+  # macOS 用户请原生运行 MLX / llama.cpp，并在管理后台填写 http://host.docker.internal:8001/v1
   mediguard:
     image: vllm/vllm-openai:latest
     profiles: ["guard"]
+    environment:
+      - HF_ENDPOINT=${HF_ENDPOINT:-}
+      - HF_TOKEN=${HF_TOKEN:-}
     ports:
       - "8001:8001"
     volumes:
-      - ./models:/models:ro
+      - hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     command:
       - "--model"
-      - "${GUARD_MODEL_PATH:-/models/mediguard-mini-2b}"
+      - "${GUARD_MODEL:-Qwen/Qwen3.5-4B}"
       - "--served-model-name"
-      - "${GUARD_MODEL:-mediguard-mini-2b}"
+      - "${GUARD_MODEL:-Qwen/Qwen3.5-4B}"
       - "--port"
       - "8001"
       - "--max-model-len"
       - "2048"
     restart: unless-stopped
+
+volumes:
+  hf_cache:

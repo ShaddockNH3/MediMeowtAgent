@@ -17,7 +17,7 @@ const guard = ref<GuardConfig>({
   base_url: 'http://localhost:8001/v1',
   api_key_masked: '',
   has_key: false,
-  model: 'mediguard-mini-2b',
+  model: 'Qwen/Qwen3.5-4B',
   timeout_s: 5,
   max_tokens: 256,
   disable_thinking: true,
@@ -224,7 +224,7 @@ onMounted(load)
         </div>
         <div class="flex flex-col gap-1.5">
           <label class="text-[13px] font-medium text-[#755760]">模型名称</label>
-          <input v-model="guard.model" class="input-mm" placeholder="mediguard-mini-2b" />
+          <input v-model="guard.model" class="input-mm" placeholder="Qwen/Qwen3.5-4B" />
         </div>
       </div>
 

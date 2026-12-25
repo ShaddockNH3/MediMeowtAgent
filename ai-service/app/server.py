@@ -183,7 +183,7 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
                 name="前置分诊守卫（MediGuard-Mini）",
                 base_url=cfg.base_url,
                 api_key=cfg.api_key or "EMPTY",
-                model=cfg.model or "mediguard-mini-2b",
+                model=cfg.model or "Qwen/Qwen3.5-4B",
                 supports_vision=False,
                 redact_pii=cfg.redact_pii,
                 enabled=True,
