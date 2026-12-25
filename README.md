@@ -76,7 +76,7 @@ docker compose --profile guard up -d --build
 ## 已知限制
 
 - 常规门诊 150 例实测中仍存在机械开场白（`54/145`），`L1` 规则对少数极端表达（如新生儿发热嗜睡、超高热、DKA 烂苹果味）待进一步补强。
-- 旧版 `MediMeowAI/`、`MediMeowBackend/`、`MediMeowFrontend/` 暂保留在仓库供对照；`ai-service/.env` 默认未随仓库提交，首次启动前请配置主模型密钥。
+- `ai-service/.env` 默认未随仓库提交，首次启动前请配置主模型密钥（推荐直接填写根目录 `.env`）。
 
 ## 致谢与 License
 

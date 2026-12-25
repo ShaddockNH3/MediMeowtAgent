@@ -11,9 +11,6 @@
 data
 models
 docs
-MediMeowAI
-MediMeowBackend
-MediMeowFrontend
 *.zip
 *.tar.gz
 *.safetensors
