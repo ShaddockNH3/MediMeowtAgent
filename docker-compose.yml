@@ -17,7 +17,7 @@ services:
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-chat}
       - ENABLE_GUARD=${ENABLE_GUARD:-0}
       - GUARD_BASE_URL=${GUARD_BASE_URL:-http://mediguard:8001/v1}
-      - GUARD_MODEL=${GUARD_MODEL:-Qwen/Qwen3.5-4B}
+      - GUARD_MODEL=${GUARD_MODEL:-ShaddockNH3/mediguard-mini-4b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -103,9 +103,9 @@ services:
               capabilities: [gpu]
     command:
       - "--model"
-      - "${GUARD_MODEL:-Qwen/Qwen3.5-4B}"
+      - "${GUARD_MODEL:-ShaddockNH3/mediguard-mini-4b}"
       - "--served-model-name"
-      - "${GUARD_MODEL:-Qwen/Qwen3.5-4B}"
+      - "${GUARD_MODEL:-ShaddockNH3/mediguard-mini-4b}"
       - "--port"
       - "8001"
       - "--max-model-len"

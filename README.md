@@ -16,7 +16,7 @@ cp .env.example .env          # 填入 ZHIPU_API_KEY 或 DEEPSEEK_API_KEY
 docker compose up -d --build  # 仅启动前端、后端和 AI 服务（CPU / macOS 通用）
 ```
 
-Linux NVIDIA GPU 用户可加 `--profile guard` 一起拉起本地 L2 守卫（vLLM 首次启动会自动从 Hugging Face 下载并缓存 `Qwen/Qwen3.5-4B` 到 `hf_cache` 卷，无需手动下载权重）：
+Linux NVIDIA GPU 用户可加 `--profile guard` 一起拉起本地 L2 守卫（vLLM 首次启动会自动从 Hugging Face 下载并缓存 `ShaddockNH3/mediguard-mini-4b` 到 `hf_cache` 卷，无需手动下载权重）：
 
 ```bash
 # 在 .env 中设置 ENABLE_GUARD=1（国内加速可选 HF_ENDPOINT=https://hf-mirror.com）
@@ -49,7 +49,7 @@ cp backend/.env.example backend/.env
 | `DEEPSEEK_API_KEY` | 空 | 可选备用文本模型（deepseek-chat） |
 | `ENABLE_GUARD` | `0` | 是否启用 L2 守卫（后台可切 off/shadow/dept_only/assist） |
 | `GUARD_BASE_URL` | `http://mediguard:8001/v1` | OpenAI 兼容守卫地址 |
-| `GUARD_MODEL` | `Qwen/Qwen3.5-4B` | 默认直拉官方 Hugging Face 权重 |
+| `GUARD_MODEL` | `ShaddockNH3/mediguard-mini-4b` | 默认自研均衡 GRPO 权重（备选 `Qwen/Qwen3.5-4B`） |
 | `HF_ENDPOINT` | 空 | 国内拉权重可填 `https://hf-mirror.com` |
 | `DATABASE_URL` | SQLite | 生产可切到 `mysql+pymysql://...` |
 
@@ -60,7 +60,7 @@ cp backend/.env.example backend/.env
 | 普通门诊追问 (150) | glm-4v-flash | 快捷选项 ≥2: 100.0%，槽位对齐: 98.5%，错科识别: 21/23，误报 RED: 0.0%，Plan 留白: 100.0% |
 | 对抗 Rubric (36) | glm-4v-flash | 通过率: 36/36 (100.0%)，红旗召回: 17/17 (100.0%) |
 | IMCS-21 儿科 (30) | glm-4v-flash | 合法 JSON: 29/30 (96.7%)，症状召回: 36/44 (81.8%)，引用合规: 100.0% |
-| L1 + L2 守卫 (180) | Qwen3.5-4B Base | 急危召回: 42/42 (100.0%)，误报: 0.0%，P50: 782 ms（见 [MediGuard-Mini](https://github.com/ShaddockNH3/MediGuard-Mini)） |
+| L1 + L2 守卫 (180) | mediguard-mini-4b | 急危召回: 41/42 (97.6%)，误报: 0.0%，科室准确: 99.4%，错科 F1: 100.0%（见 [MediGuard-Mini](https://github.com/ShaddockNH3/MediGuard-Mini)） |
 
 本地校验命令：
 
