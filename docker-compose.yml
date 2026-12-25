@@ -1,44 +1,79 @@
 services:
   ai-service:
-    image: python:3.12-slim
-    working_dir: /app/ai-service
-    volumes:
-      - .:/app
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+      args:
+        PYPI_MIRROR: ${PYPI_MIRROR:-}
     env_file:
-      - ./ai-service/.env
+      - path: ./ai-service/.env
+        required: false
     environment:
       - AI_GRPC_HOST=0.0.0.0
       - AI_GRPC_PORT=50051
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./ai-service/runtime:/app/ai-service/runtime
     ports:
       - "50051:50051"
-    command: ["sh", "-c", "pip install uv && uv sync --frozen && uv run python -m app.server"]
+    healthcheck:
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 50051), 2); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
 
   backend:
-    image: python:3.12-slim
-    working_dir: /app/backend
-    volumes:
-      - .:/app
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        PYPI_MIRROR: ${PYPI_MIRROR:-}
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       - AI_GRPC_TARGET=ai-service:50051
-      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backend/runtime:/app/backend/runtime
     ports:
       - "8000:8000"
     depends_on:
-      - ai-service
-    command: ["sh", "-c", "pip install uv && uv sync --frozen && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
 
   frontend:
-    image: node:22-slim
-    working_dir: /app/frontend
-    volumes:
-      - ./frontend:/app/frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-}
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
-      - backend
-    command: ["sh", "-c", "corepack enable && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"]
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
 
-  # 可选前置安全守卫 Sidecar（默认不启动；需启用时执行: docker compose --profile guard up -d）
+  # 可选前置安全守卫 Sidecar（仅 Linux NVIDIA GPU 环境；macOS 请原生运行 MLX / llama.cpp 后在管理后台填写 http://host.docker.internal:8001/v1）
   # 权重建议从独立仓库 MediGuard-Mini / Hugging Face Hub 拉取后挂载至 ./models/mediguard-mini-2b
   mediguard:
     image: vllm/vllm-openai:latest
