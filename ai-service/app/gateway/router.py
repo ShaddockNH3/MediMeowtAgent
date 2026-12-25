@@ -71,7 +71,7 @@ def load_default_providers() -> list[ProviderConfig]:
     ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 
     vllm_base = os.getenv("VLLM_BASE_URL", "http://localhost:8001/v1")
-    vllm_model = os.getenv("VLLM_MODEL", "ShaddockNH3/mediguard-mini-4b")
+    vllm_model = os.getenv("VLLM_MODEL", "ShaddockNH3/mediguard-mini-4b-grpo")
 
     glm_vision = ProviderConfig(
         provider_id="glm",
@@ -364,7 +364,7 @@ def load_guard_provider() -> ProviderConfig | None:
     model = (
         os.getenv("GUARD_MODEL", "").strip()
         or os.getenv("VLLM_MODEL", "").strip()
-        or "ShaddockNH3/mediguard-mini-4b"
+        or "ShaddockNH3/mediguard-mini-4b-grpo"
     )
     api_key = os.getenv("GUARD_API_KEY", "").strip() or os.getenv("VLLM_API_KEY", "").strip() or "EMPTY"
     timeout_s = float(os.getenv("GUARD_TIMEOUT_S", "5.0"))

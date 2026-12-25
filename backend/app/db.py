@@ -127,7 +127,7 @@ class GuardConfigRow(Base):
     mode: Mapped[str] = mapped_column(String(20), default="off")  # off | shadow | dept_only | assist
     base_url: Mapped[str] = mapped_column(String(255), default="http://localhost:8001/v1")
     api_key: Mapped[str] = mapped_column(String(255), default="")
-    model: Mapped[str] = mapped_column(String(100), default="ShaddockNH3/mediguard-mini-4b")
+    model: Mapped[str] = mapped_column(String(100), default="ShaddockNH3/mediguard-mini-4b-grpo")
     timeout_s: Mapped[float] = mapped_column(Float, default=5.0)
     max_tokens: Mapped[int] = mapped_column(Integer, default=256)
     disable_thinking: Mapped[bool] = mapped_column(Boolean, default=True)

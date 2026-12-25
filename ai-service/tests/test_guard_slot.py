@@ -333,7 +333,7 @@ def test_guard_provider_disables_failover_and_real_gateway_never_falls_back(monk
     guard = load_guard_provider()
     assert guard is not None
     assert guard.allow_failover is False
-    assert guard.model == "ShaddockNH3/mediguard-mini-4b"
+    assert guard.model == "ShaddockNH3/mediguard-mini-4b-grpo"
     assert guard.max_tokens == 256
     assert guard.extra_body == {"chat_template_kwargs": {"enable_thinking": False}}
 
