@@ -94,6 +94,10 @@ cp backend/.env.example backend/.env
 - 少数极端急危表达（新生儿发热嗜睡、DKA 烂苹果味、超高热 ≥41 ℃）仍待补入 L1 规则。
 - 主问诊流程尚未在 `glm-4.7`、`Qwen3-32B` 上做横向对照评测。
 
+## 历史版本
+
+2025 年软件工程课程原版已归档至 [archive/course-2025](https://github.com/ShaddockNH3/MediMeowtAgent/tree/archive/course-2025) 分支。
+
 ## License
 
 [MIT](LICENSE)
