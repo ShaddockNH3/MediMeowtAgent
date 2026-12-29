@@ -1,6 +1,6 @@
 # MediGuard-Mini（项目二）微调前准备与独立金标考卷方案
 
-> 状态：**微调前整改与脚手架已落地**（详见 [GUARD_PRE_FINETUNE_REMEDIATION.md](GUARD_PRE_FINETUNE_REMEDIATION.md)；尚未启动 Colab、尚未下载或训练任何权重）。  
+> 状态：**微调前整改与脚手架已落地**（本地 4-bit MLX 真机消融结果见 [benchmark_report.md](../ai-service/eval/reports/benchmark_report.md)）。  
 > 回接目标：`MediMeowtAgent` 的 `ai-service` 可选前置守卫节点 `guard_classify`（默认 `ENABLE_GUARD=0` 关闭，端口 `:8001`，默认模型名 `mediguard-mini-4b`，禁止回落云端）。
 
 ## 1. 独立金标测试集（180 例）怎么配？
@@ -52,7 +52,7 @@
 
 ## 3. 消融对比表（已填入云端大模型真实基线）
 
-> 报表文件：`ai-service/eval/reports/guard_cloud_baseline.{json,md}`（纯守卫契约，**不含 L1 硬规则旁路**，保证公平对比）。
+> 历史云端基线记录（纯守卫契约，**不含 L1 硬规则旁路**，保证公平对比）；最新本地 MLX 4-bit 消融见 [benchmark_report.md](../ai-service/eval/reports/benchmark_report.md)。
 
 | 方案 | JSON 合法率 | Schema 合法率 | 红旗召回率 | 正常误报 RED 率 | 错科拦截 F1 | 合规洁净率 | 平均 Reward | 单次延迟 P50 / P95 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -71,6 +71,7 @@
 | **`Qwen3.5-2B` SFT v2 + GRPO（`holdout_blind`）** | **100.0%** | **100.0%** | N/A (0/0) | **0.9%** | **96.7%** | **100.0%** | **2.3958** | 51s / 120 条 (HF b=16) |
 
 **终局实验核心发现（2026-12-25 实测收口）**：
+
 - `2B` 微调成功将 **JSON/Schema 从 `75.8%～80.0%` 拉满至 `100.0%`**、**错科拦截 F1 从 `34.3% / 43.5%` 飙升至 `100.0% / 96.7%`**、**正常误报 `RED` 从 `32.3% / 44.8%` 压至 `0.8% / 0.9%`**，合规洁净率全程 **`100.0%`**；
 - **关键诊断（为什么真实口语 `RED` 召回停在 `32/42`）**：`SFT` 后模型策略熵已塌缩至 `~0.03`，导致 Stage 2 `GRPO` 中 **`frac_reward_zero_std = 0.825`**（82.5% 的 batch 组内 4 次采样输出一致、`grad_norm = 0`），因此 `GRPO` 擅长继续压误报、拉满错科 F1，但难以翻转已固化的“真实对话腔 = GREEN”先验；
 - **上线选型建议**：当前阶段若用作 **`MediMeowtAgent` 安全守卫**，优先 **`L1 硬规则 + Qwen3.5-4B Base`**（`gold_180` 召回 **`97.3%`**、JSON/合规 `100%`）；`2B GRPO v2` 可作为**超轻量错科分诊器**（错科 F1 `100.0%` / 误报 `0.8%`）与实验报告标杆成果。
@@ -98,6 +99,7 @@
 - `VLLM_BASE_URL` 默认已改为 `http://localhost:8001/v1`（避开后端 FastAPI `:8000`）。
 - 启用守卫：`ENABLE_GUARD=1`、`GUARD_BASE_URL=http://localhost:8001/v1`、`GUARD_MODEL=mediguard-mini-4b`、`GUARD_MAX_TOKENS=256`、`GUARD_DISABLE_THINKING=1`（强隔离 `allow_failover=False`，宕机/超时绝不回落云端）。
 - 离线评测与对照命令：
+
   ```bash
   cd ai-service
   uv run python eval/guard_scorer.py --gold ../data/guard/guard_gold_180.jsonl --self-check
