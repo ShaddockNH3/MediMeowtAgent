@@ -17,6 +17,7 @@ class DepartmentSkill:
     aliases: list[str]
     colloquial_aliases: list[str]
     required_slots: list[str]
+    critical_slots: list[str]
     pertinent_negatives: list[str]
     high_miss_items: list[str]
     followup_focus: list[str]
@@ -55,6 +56,7 @@ class SkillRegistry:
             aliases = [str(a) for a in (meta.get("aliases") or [])]
             colloquial = [str(a) for a in (meta.get("colloquial_aliases") or [])]
             slots = [str(s) for s in (meta.get("required_slots") or [])]
+            critical = [str(s) for s in (meta.get("critical_slots") or [])] or slots[:3]
             negs = [str(s) for s in (meta.get("pertinent_negatives") or [])]
             high_miss = [str(s) for s in (meta.get("high_miss_items") or [])]
             fu = [str(s) for s in (meta.get("followup_focus") or [])]
@@ -64,6 +66,7 @@ class SkillRegistry:
                 aliases=aliases,
                 colloquial_aliases=colloquial,
                 required_slots=slots,
+                critical_slots=critical,
                 pertinent_negatives=negs,
                 high_miss_items=high_miss,
                 followup_focus=fu,

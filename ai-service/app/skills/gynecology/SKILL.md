@@ -4,6 +4,7 @@ slug: gynecology
 aliases: [妇科, 妇产科, 月经, 痛经, 白带, 盆腔]
 colloquial_aliases: [月经没来, 大姨妈, 推迟, 下面痒, 外阴痒, 小腹坠痛, 阴道出血, 停经, 同房出血]
 required_slots: [末次月经(LMP), 主要症状与部位, 持续时间, 分泌物或出血特征, 婚育与避孕情况, 本次已用药或检查, 过敏史]
+critical_slots: [末次月经(LMP), 主要症状与部位, 持续时间]
 pertinent_negatives: [无停经后突发剧痛或晕厥, 无大量阴道出血, 无高热寒战]
 high_miss_items: [末次月经准确日期, 妊娠可能性, 近期TCT/HPV/B超]
 followup_focus: [月经/分泌物变化, 药物副作用, B超或宫颈筛查结果]

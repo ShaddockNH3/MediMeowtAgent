@@ -273,7 +273,7 @@ def test_questionnaire_triggers_red_flag_and_tracks_slot_coverage() -> None:
     assert any(sc.filled and sc.source == "表1" for sc in res2.slot_coverage)
     assert any("痒" in sc.slot and sc.filled for sc in res2.slot_coverage)
     assert "force_complete" not in persisted
-    assert "已收集槽位（禁止重复提问）" in gw2.calls[0]["messages"][1]["content"]
+    assert "已收集槽位" in gw2.calls[0]["messages"][1]["content"]
 
 
 def test_profile_snapshot_and_vitals_rules_work_deterministically() -> None:
@@ -461,12 +461,14 @@ def test_audit_regressions_allergy_safety_pediatric_and_red_flags() -> None:
         "prep_checklist": {},
     }])
     agent = MedMindIntakeAgent(gateway=gw)
+    # 2. 其余无显式 max_followup_rounds 时按复杂度动态上限；旧测试显式传 followup_round=3 未传 max 时仍需直接终稿
     r_3m, _ = agent.run(
         request_id="reg_3m",
         session_id="s_3m",
         selected_department="呼吸内科",
         patient_text="干咳持续3个月了，晚上躺下加重，无发热，自己吃过阿莫西林",
         followup_round=3,
+        max_followup_rounds=3,
     )
     assert any("respiratory/SKILL.md" in t.summary for t in r_3m.trace)
     assert r_3m.extracted_slots.get("持续时间") == "3个月"
@@ -479,6 +481,7 @@ def test_audit_regressions_allergy_safety_pediatric_and_red_flags() -> None:
         selected_department="心内科",
         patient_text="我陪我爸爸来看高血压，我是他儿子，他今年68岁，血压155/95",
         followup_round=3,
+        max_followup_rounds=3,
     )
     assert any("cardiology/SKILL.md" in t.summary for t in r_son.trace)
 

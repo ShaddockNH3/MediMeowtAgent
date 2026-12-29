@@ -4,6 +4,7 @@ slug: general
 aliases: [通用, 全科, 普通门诊]
 colloquial_aliases: []
 required_slots: [主要症状与部位, 持续时间, 严重程度与诱因, 伴随症状, 本次已用药或检查, 过敏史]
+critical_slots: [主要症状与部位, 持续时间, 严重程度与诱因]
 pertinent_negatives: [无高热意识改变, 无明显呼吸困难, 无剧烈胸腹痛, 无异常大出血]
 high_miss_items: [已自行用药与疗效, 已做检查报告, 近期体重或睡眠变化]
 followup_focus: [原症状改善或加重, 用药依从性与副作用, 复查指标变化]

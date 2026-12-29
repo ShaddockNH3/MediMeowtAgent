@@ -85,7 +85,10 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
                 attachments=_to_attachments(request),
                 prior_state=prior,
                 followup_round=request.followup_round,
-                max_followup_rounds=request.max_followup_rounds or 3,
+                max_followup_rounds=request.max_followup_rounds or None,
+                complexity_tier=request.complexity_tier,
+                reopen_turn=request.reopen_turn,
+                switch_department_from=request.switch_department_from,
                 override_provider=_to_override(request.provider),
             )
             self.recorder.record(request.request_id, request.session_id, result)
@@ -94,6 +97,10 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
                 session_id=request.session_id,
                 status=_STATUS_MAP.get(result.status, pb2.COMPLETED),
                 triage_level=result.triage_level,
+                triage_sublevel=result.triage_sublevel,
+                complexity_tier=result.complexity_tier,
+                adaptive_max_rounds=result.adaptive_max_rounds,
+                slot_coverage_ratio=result.slot_coverage_ratio,
                 selected_department=result.selected_department,
                 suggested_department=result.suggested_department,
                 state_json=json.dumps(persisted, ensure_ascii=False),
@@ -133,7 +140,10 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
                     attachments=_to_attachments(request),
                     prior_state=prior,
                     followup_round=request.followup_round,
-                    max_followup_rounds=request.max_followup_rounds or 3,
+                    max_followup_rounds=request.max_followup_rounds or None,
+                    complexity_tier=request.complexity_tier,
+                    reopen_turn=request.reopen_turn,
+                    switch_department_from=request.switch_department_from,
                     override_provider=_to_override(request.provider),
                     event_cb=on_event,
                 )
@@ -218,7 +228,7 @@ class MedicalIntakeServicer(pb2_grpc.MedicalIntakeServiceServicer):
     def HealthCheck(self, request: pb2.HealthEmpty, context: grpc.ServicerContext) -> pb2.HealthResponse:
         return pb2.HealthResponse(
             ok=True,
-            version="2.0.0",
+            version="3.0.0",
             loaded_skills=self.skills.list_departments(),
             providers=self.gateway.list_provider_ids(),
         )

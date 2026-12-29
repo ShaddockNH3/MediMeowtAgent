@@ -5,6 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 TriageLevel = Literal["GREEN", "YELLOW", "RED"]
+TriageSublevel = Literal["GREEN_ROUTINE", "YELLOW_PRIORITY", "YELLOW_SPECIALTY_URGENT", "RED_IMMEDIATE"]
+ComplexityTier = Literal["SIMPLE", "STANDARD", "COMPLEX"]
 TurnStatus = Literal[
     "NEED_FOLLOWUP",
     "COMPLETED",
@@ -104,6 +106,10 @@ class TraceEvent(BaseModel):
 class IntakeTurnResult(BaseModel):
     status: TurnStatus
     triage_level: TriageLevel = "GREEN"
+    triage_sublevel: str = "GREEN_ROUTINE"
+    complexity_tier: ComplexityTier = "STANDARD"
+    adaptive_max_rounds: int = 6
+    slot_coverage_ratio: float = 0.0
     visit_type: Literal["INITIAL", "FOLLOWUP"] = "INITIAL"
     selected_department: str = ""
     suggested_department: str = ""

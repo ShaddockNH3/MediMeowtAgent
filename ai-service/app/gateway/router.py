@@ -131,9 +131,13 @@ def load_default_providers() -> list[ProviderConfig]:
 
 
 def _redact_messages(messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """仅对非 system 消息执行外发前脱敏与计次，避免误扫系统提示词示例造成无隐私文本 redacted_count > 0。"""
     total = 0
     cleaned: list[dict[str, Any]] = []
     for msg in messages:
+        if msg.get("role") == "system":
+            cleaned.append(msg)
+            continue
         content = msg.get("content")
         if isinstance(content, str):
             text, n = redact_pii(content)

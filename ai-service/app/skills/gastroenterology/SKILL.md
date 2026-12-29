@@ -4,6 +4,7 @@ slug: gastroenterology
 aliases: [消化, 胃肠科, 胃痛, 腹痛, 腹泻, 反酸, 胃胀]
 colloquial_aliases: [肚子疼, 拉肚子, 拉稀, 胃不舒服, 胀气, 烧心, 便秘, 胃疼, 吃坏肚子]
 required_slots: [疼痛或不适部位, 持续时间, 与进食关系, 排便与呕吐情况, 本次已用药或检查, 近期饮食与用药史, 过敏史]
+critical_slots: [疼痛或不适部位, 持续时间, 排便与呕吐情况]
 pertinent_negatives: [无呕血或黑便/柏油样便, 无短期无故体重下降, 无进行性吞咽困难, 女性无停经史]
 high_miss_items: [短期体重下降(报警信号), 是否服用NSAIDs止痛药/保健品, 既往胃肠镜与幽门螺杆菌结果]
 followup_focus: [腹痛与排便次数变化, 抑酸/调节药物依从性, 胃肠镜或幽门螺杆菌复查结果]

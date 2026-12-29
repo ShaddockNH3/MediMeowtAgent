@@ -137,3 +137,9 @@ def redact_pii(text: str) -> tuple[str, int]:
     out = _EXPLICIT_NAME_RE.sub(_mask_explicit, out)
     out = _INTRO_NAME_RE.sub(_mask_intro, out)
     return out, count
+
+
+def redact_pii_text(text: str) -> str:
+    """仅返回脱敏后的文本（便捷封装，保持单一真理源）。"""
+    masked, _ = redact_pii(text)
+    return masked

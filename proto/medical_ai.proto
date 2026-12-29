@@ -46,8 +46,11 @@ message IntakeRequest {
   repeated Attachment attachments = 6;
   string state_json = 7;          // 上一轮序列化后的 ClinicalState JSON（用于中断续聊）
   int32 followup_round = 8;
-  int32 max_followup_rounds = 9;
+  int32 max_followup_rounds = 9;  // 0 表示由 AI 服务按复杂度动态定级（4/6/8）
   ProviderOverride provider = 10; // 可选：前端动态切换/测试服务商
+  string complexity_tier = 11;    // v3 可选："SIMPLE" | "STANDARD" | "COMPLEX"
+  bool reopen_turn = 12;          // v3 可选：完成后追加补充轮次
+  string switch_department_from = 13; // v3 可选：转科续聊来源科室
 }
 
 message IntakeEvent {
@@ -68,6 +71,10 @@ message IntakeResponse {
   string state_json = 7;           // 最新序列化状态，供下轮续聊
   string result_json = 8;          // 严格校验后的 IntakeTurnResult JSON
   string error_message = 9;
+  string triage_sublevel = 10;     // v3："GREEN_ROUTINE" | "YELLOW_PRIORITY" | "YELLOW_SPECIALTY_URGENT" | "RED_IMMEDIATE"
+  int32 adaptive_max_rounds = 11;  // v3：动态轮次上限（4/6/8）
+  string complexity_tier = 12;     // v3："SIMPLE" | "STANDARD" | "COMPLEX"
+  float slot_coverage_ratio = 13;  // v3：核心槽位覆盖率 [0,1]
 }
 
 message ProviderTestRequest {
