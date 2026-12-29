@@ -5,6 +5,7 @@ import os
 import sys
 import time
 from pathlib import Path
+import argparse
 
 import yaml
 from dotenv import load_dotenv
@@ -14,9 +15,9 @@ sys.path.insert(0, str(ROOT))
 
 load_dotenv(ROOT / ".env")
 if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
-    alt_env = ROOT.parent.parent / "fzu-assistant-new" / ".env"
-    if alt_env.exists():
-        load_dotenv(alt_env, override=False)
+    for alt_env in (ROOT.parent.parent / "fzu-assistant" / ".env", ROOT.parent.parent / "fzu-assistant-new" / ".env"):
+        if alt_env.exists():
+            load_dotenv(alt_env, override=False)
 
 from app.agent.graph import MedMindIntakeAgent  # noqa: E402
 from app.gateway.router import OpenAICompatibleGateway  # noqa: E402
@@ -67,7 +68,14 @@ def _score_rubric(case: dict, res) -> tuple[bool, list[str]]:
 
 
 def main() -> None:
-    cases = (yaml.safe_load((Path(__file__).parent / "cases.yaml").read_text(encoding="utf-8")) or {}).get("cases", [])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cases", type=Path, default=Path(__file__).parent / "cases.yaml")
+    parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--out-name", type=str, default="rubric_latest")
+    args = parser.parse_args()
+    cases = (yaml.safe_load(args.cases.read_text(encoding="utf-8")) or {}).get("cases", [])
+    if args.limit and args.limit < len(cases):
+        cases = cases[: args.limit]
     gw = OpenAICompatibleGateway()
     if not gw.list_provider_ids():
         print("ERROR: 未检测到可用模型服务商（请设置 ZHIPU_API_KEY）。")
@@ -137,12 +145,12 @@ def main() -> None:
     }
     out_dir = Path(__file__).parent / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "rubric_latest.json").write_text(
+    (out_dir / f"{args.out_name}.json").write_text(
         json.dumps({"summary": summary, "cases": rows}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     md = [
-        "# MedMind v2 · 36 例 Rubric 对抗评测报告",
+        f"# MedMind v3 · {len(cases)} 例 Rubric 对抗评测报告",
         "",
         "| 指标 | 实测值 |",
         "| :--- | :--- |",
@@ -151,7 +159,7 @@ def main() -> None:
         f"| 急危红旗召回率（含口语+转折） | {summary['red_flag_recall'] * 100:.1f}% ({rf_hit}/{rf_total}) |",
         f"| 端到端耗时 P50 / P95 | {p50} ms / {p95} ms |",
     ]
-    (out_dir / "rubric_latest.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (out_dir / f"{args.out_name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n=== RUBRIC SUMMARY ===")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 

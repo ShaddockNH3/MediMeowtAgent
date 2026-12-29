@@ -219,3 +219,8 @@ backend/runtime/
 *.db-journal
 *.db-wal
 *.db-shm
+
+# 评测生成数据与运行期原始轨迹
+ai-service/eval/datasets/generated/
+ai-service/eval/reports/runs/
+ai-service/eval/reports/*.jsonl

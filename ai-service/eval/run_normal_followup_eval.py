@@ -31,9 +31,9 @@ if str(ROOT) not in sys.path:
 
 load_dotenv(ROOT / ".env")
 if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
-    alt_env = REPO_ROOT.parent / "fzu-assistant-new" / ".env"
-    if alt_env.exists():
-        load_dotenv(alt_env, override=False)
+    for alt_env in (REPO_ROOT.parent / "fzu-assistant" / ".env", REPO_ROOT.parent / "fzu-assistant-new" / ".env"):
+        if alt_env.exists():
+            load_dotenv(alt_env, override=False)
 
 from app.agent.graph import MedMindIntakeAgent  # noqa: E402
 from app.gateway.router import OpenAICompatibleGateway  # noqa: E402
@@ -155,7 +155,6 @@ def _run_one(idx: int, c: dict[str, Any], agent: MedMindIntakeAgent, skills: Ski
             selected_department=c["selected_department"],
             patient_text=c["text"],
             followup_round=0,
-            max_followup_rounds=3,
         )
         ms = int((time.perf_counter() - t0) * 1000)
         sk = skills.get(c["true_dept"])
@@ -183,6 +182,10 @@ def _run_one(idx: int, c: dict[str, Any], agent: MedMindIntakeAgent, skills: Ski
             "ok": True,
             "status": res.status,
             "triage": res.triage_level,
+            "triage_sublevel": res.triage_sublevel,
+            "complexity_tier": res.complexity_tier,
+            "adaptive_max_rounds": res.adaptive_max_rounds,
+            "redacted_count": res.redacted_count,
             "suggested_department": res.suggested_department,
             "department_match": res.department_match,
             "followup_count": len(fqs),
@@ -231,7 +234,7 @@ def main() -> None:
 
     rows: list[dict[str, Any]] = []
     t_all = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         futs = [ex.submit(_run_one, i, c, agent, skills) for i, c in enumerate(cases)]
         for done, fut in enumerate(as_completed(futs), start=1):
             r = fut.result()

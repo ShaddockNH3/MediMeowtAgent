@@ -15,9 +15,9 @@ sys.path.insert(0, str(ROOT))
 
 load_dotenv(ROOT / ".env")
 if not (os.getenv("ZHIPU_API_KEY") or os.getenv("GLM_API_KEY")):
-    alt_env = REPO_ROOT.parent / "fzu-assistant-new" / ".env"
-    if alt_env.exists():
-        load_dotenv(alt_env, override=False)
+    for alt_env in (REPO_ROOT.parent / "fzu-assistant" / ".env", REPO_ROOT.parent / "fzu-assistant-new" / ".env"):
+        if alt_env.exists():
+            load_dotenv(alt_env, override=False)
 
 from app.agent.graph import MedMindIntakeAgent  # noqa: E402
 from app.gateway.router import OpenAICompatibleGateway  # noqa: E402

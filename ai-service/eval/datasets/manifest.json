@@ -1,0 +1,92 @@
+{
+  "seed": 20261230,
+  "version": "4.0",
+  "counts": {
+    "rubric_safety_240": 240,
+    "real_outpatient_dev_960": 960,
+    "real_outpatient_blind_240": 240,
+    "uncovered_60": 60,
+    "simclinic_dev_360": 360,
+    "simclinic_blind_120": 120,
+    "total": 1980
+  },
+  "dept_balance": {
+    "real_dev": {
+      "皮肤科": 80,
+      "神经内科": 80,
+      "泌尿外科": 80,
+      "儿科": 80,
+      "消化内科": 80,
+      "妇科": 80,
+      "内分泌科": 80,
+      "骨科": 80,
+      "呼吸内科": 80,
+      "眼科": 80,
+      "心内科": 80,
+      "耳鼻喉科": 80
+    },
+    "real_blind": {
+      "皮肤科": 20,
+      "妇科": 20,
+      "消化内科": 20,
+      "骨科": 20,
+      "神经内科": 20,
+      "泌尿外科": 20,
+      "儿科": 20,
+      "内分泌科": 20,
+      "眼科": 20,
+      "呼吸内科": 20,
+      "耳鼻喉科": 20,
+      "心内科": 20
+    },
+    "sim_dev": {
+      "消化内科": 30,
+      "骨科": 30,
+      "泌尿外科": 30,
+      "眼科": 30,
+      "妇科": 30,
+      "内分泌科": 30,
+      "皮肤科": 30,
+      "心内科": 30,
+      "呼吸内科": 30,
+      "神经内科": 30,
+      "儿科": 30,
+      "耳鼻喉科": 30
+    },
+    "sim_blind": {
+      "呼吸内科": 10,
+      "皮肤科": 10,
+      "儿科": 10,
+      "消化内科": 10,
+      "眼科": 10,
+      "心内科": 10,
+      "骨科": 10,
+      "耳鼻喉科": 10,
+      "内分泌科": 10,
+      "泌尿外科": 10,
+      "神经内科": 10,
+      "妇科": 10
+    }
+  },
+  "sim_dev_kinds": {
+    "mismatch": 48,
+    "normal": 216,
+    "delayed_red": 36,
+    "ambiguous": 60
+  },
+  "leakage_checks": {
+    "real_dev_vs_blind": 0,
+    "sim_dev_vs_blind": 0,
+    "real_vs_sim": 0,
+    "any_vs_guard_train": 0,
+    "uncovered_vs_12dept": 0
+  },
+  "sha256": {
+    "rubric_safety_240.yaml": "d4835840891223635bc7c438b79f81ae8305e2ff73434a369374ab83d45f2d37",
+    "real_outpatient_dev_960.jsonl": "69335a980899eab213feffd7e82ce29730e19c3bc62671372b7f2d894518f4ae",
+    "real_outpatient_blind_240.jsonl": "87321e966d20711930e657a411bbe94170ac02f4325d712ece45c195d0fc5962",
+    "uncovered_60.jsonl": "b738308caf470eca45d8f4fe04a3257e88dce55125382628451eaaeeb618acaf",
+    "simclinic_dev_360.jsonl": "9e0c61ad63fc20760c354763a789091246d513f5c77fed74992b0b1d26b21dca",
+    "simclinic_blind_120.jsonl": "362f1d15da484b8988afed2ec8f461f0f4dfdfc1b67af679c45d8a1dedd97e59"
+  }
+}
