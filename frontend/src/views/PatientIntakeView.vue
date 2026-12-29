@@ -16,7 +16,9 @@ import {
 import {
   ApiError,
   apiFetch,
+  reopenSession,
   streamIntakeMessage,
+  switchSessionDepartment,
   type PatientProfile,
   type QuestionItem,
   type QuestionnaireSchema,
@@ -54,6 +56,7 @@ const skipQuestionnaire = ref(false)
 const showSubmittedQ = ref(false)
 const showSubmittedProfile = ref(false)
 const inputText = ref('')
+const followupDraftAnswers = ref<Record<string, string>>({})
 const sending = ref(false)
 const loadErr = ref('')
 const liveSteps = ref<{ node: string; status: string; elapsed_ms: number; summary: string }[]>([])
@@ -64,13 +67,99 @@ const labInput = ref<HTMLInputElement | null>(null)
 const NODE_LABELS: Record<string, string> = {
   privacy_redact: '隐私脱敏',
   check_red_flags: '急危规则与体征初筛',
+  guard_classify: '前置语义守卫',
   escalate_red_flag: '急诊升级提示',
   inspect_image: '患处照片观察',
   parse_lab_report: '化验单提取',
   inspect_attachment: '附件处理',
   load_dept_skill: '读取科室要点',
+  route_and_assess: '复杂度评估与分流',
+  followup_turn: '轻量追问生成',
+  synthesize_soap: '终稿简报合成',
   analyze_and_draft: '缺口分析与简报生成',
   verify_draft: '合规与溯源核查',
+  revise_draft: '定向合规修订',
+  urgency_review: '语义急危复核',
+}
+
+const COMPLEXITY_LABELS: Record<string, string> = {
+  SIMPLE: '简单随访',
+  STANDARD: '常规初诊',
+  COMPLEX: '复杂鉴别',
+}
+
+const activeSuggestedDept = computed(() =>
+  session.value?.latest_result?.suggested_department || session.value?.suggested_department || '',
+)
+const showSwitchDeptCard = computed(
+  () =>
+    session.value?.status === 'DEPARTMENT_MISMATCH' &&
+    Boolean(activeSuggestedDept.value) &&
+    activeSuggestedDept.value !== dept.value,
+)
+const maxRoundsDisplay = computed(() => session.value?.adaptive_max_rounds || latestResult.value?.adaptive_max_rounds || 6)
+const complexityLabel = computed(() => COMPLEXITY_LABELS[session.value?.complexity_tier || latestResult.value?.complexity_tier || 'STANDARD'] || '常规初诊')
+const latestFollowupCount = computed(() => {
+  const last = messages.value[messages.value.length - 1]
+  return last?.role === 'assistant' ? (last.followup_questions?.length || 0) : 0
+})
+const hasDraftFollowupAnswers = computed(() => Object.values(followupDraftAnswers.value).some(v => Boolean(v.trim())))
+
+function selectFollowupOption(slot: string, opt: string, totalQuestions: number) {
+  if (sending.value) return
+  if (totalQuestions <= 1) {
+    submitTurn({ text: `${slot}：${opt}` })
+    return
+  }
+  const cur = followupDraftAnswers.value[slot]
+  followupDraftAnswers.value = {
+    ...followupDraftAnswers.value,
+    [slot]: cur === opt ? '' : opt,
+  }
+}
+
+async function submitBatchedFollowup(questions: { slot: string; question: string }[]) {
+  if (sending.value) return
+  const parts: string[] = []
+  for (const q of questions) {
+    const val = (followupDraftAnswers.value[q.slot] || '').trim()
+    if (val) parts.push(`${q.slot}：${val}`)
+  }
+  const extra = inputText.value.trim()
+  if (extra) parts.push(extra)
+  if (!parts.length) return
+  followupDraftAnswers.value = {}
+  await submitTurn({ text: parts.join('；') })
+}
+
+async function handleSwitchDepartment() {
+  if (!session.value || !activeSuggestedDept.value || sending.value) return
+  sending.value = true
+  try {
+    const updated = await switchSessionDepartment(session.value.id, activeSuggestedDept.value)
+    session.value = updated
+    dept.value = updated.selected_department
+    followupDraftAnswers.value = {}
+    store.showToast(`已改挂至「${updated.selected_department}」，继续补充即可`)
+  } catch (err: any) {
+    store.showToast(err?.message || '转科失败')
+  } finally {
+    sending.value = false
+  }
+}
+
+async function handleReopenSession() {
+  if (!session.value || sending.value) return
+  sending.value = true
+  try {
+    const updated = await reopenSession(session.value.id)
+    session.value = updated
+    store.showToast('已重新打开补充通道，请输入新情况')
+  } catch (err: any) {
+    store.showToast(err?.message || '无法重新打开')
+  } finally {
+    sending.value = false
+  }
 }
 
 const activeProfile = computed<PatientProfile | null>(
@@ -417,7 +506,12 @@ async function submitTurn(opts: { text?: string; includeQuestionnaire?: boolean;
         session.value.latest_result = res
         session.value.status = res.status
         session.value.triage_level = res.triage_level || 'GREEN'
+        session.value.triage_sublevel = res.triage_sublevel || session.value.triage_sublevel
+        session.value.complexity_tier = res.complexity_tier || session.value.complexity_tier
+        session.value.adaptive_max_rounds = res.adaptive_max_rounds ?? session.value.adaptive_max_rounds
+        session.value.suggested_department = res.suggested_department || session.value.suggested_department
         session.value.followup_round = res.followup_round ?? session.value.followup_round
+        followupDraftAnswers.value = {}
         session.value.messages = [
           ...(session.value.messages || []),
           {
@@ -471,16 +565,40 @@ onMounted(initView)
               <span>返回我的记录</span>
             </button>
             <span v-if="!isPreStart" class="pill-mm pill-sand">{{ dept }}</span>
-            <span v-if="!isPreStart" class="pill-mm pill-sand tabular">补充轮次 {{ session?.followup_round ?? 0 }} / 3</span>
+            <span v-if="!isPreStart" class="pill-mm pill-sand tabular">第 {{ session?.followup_round ?? 0 }} / {{ maxRoundsDisplay }} 轮 · {{ complexityLabel }}</span>
           </div>
 
-          <button
-            v-if="session && (session.status === 'COMPLETED' || session.status === 'SIGNED' || session.status === 'DEPARTMENT_MISMATCH')"
-            type="button"
-            class="btn-mm btn-mm-bark btn-mm-sm"
-            @click="router.push(`/patient/summary/${session.id}`)"
-          >
-            {{ session.status === 'SIGNED' ? '查看医生意见' : '查看准备清单' }}
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              v-if="session && session.status === 'COMPLETED' && (session.reopen_count || 0) < 2"
+              type="button"
+              class="btn-mm btn-mm-sm"
+              :disabled="sending"
+              @click="handleReopenSession"
+            >
+              补充新情况
+            </button>
+            <button
+              v-if="session && (session.status === 'COMPLETED' || session.status === 'SIGNED' || session.status === 'DEPARTMENT_MISMATCH')"
+              type="button"
+              class="btn-mm btn-mm-bark btn-mm-sm"
+              @click="router.push(`/patient/summary/${session.id}`)"
+            >
+              {{ session.status === 'SIGNED' ? '查看医生意见' : '查看准备清单' }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="showSwitchDeptCard"
+          class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-[20px] bg-[#fcf3e1] border border-[#ebd4a4] text-[#8c5209] mb-4 text-[13.5px]"
+        >
+          <div>
+            <strong>建议改挂「{{ activeSuggestedDept }}」继续预问诊</strong>
+            <div class="text-[12.5px] mt-0.5">转科后将保留已填写的健康档案、体征与症状描述，无需重填。</div>
+          </div>
+          <button type="button" class="btn-mm btn-mm-bark btn-mm-sm" :disabled="sending" @click="handleSwitchDepartment">
+            一键改挂「{{ activeSuggestedDept }}」
           </button>
         </div>
 
@@ -829,13 +947,28 @@ onMounted(initView)
                     v-for="opt in q.options"
                     :key="opt"
                     type="button"
-                    class="px-3 py-2 rounded-[12px] border border-[#f0dfd1] bg-[#fcfaf8] text-[13px] text-left cursor-pointer hover:bg-[#fbf582] hover:border-[#e6dc55] transition"
+                    class="px-3 py-2 rounded-[12px] border text-[13px] text-left cursor-pointer transition"
+                    :class="followupDraftAnswers[q.slot] === opt ? 'bg-[#fbf582] border-[#e6dc55] font-medium text-[#28030f]' : 'border-[#f0dfd1] bg-[#fcfaf8] hover:bg-[#fbf582] hover:border-[#e6dc55]'"
                     :disabled="sending"
-                    @click="submitTurn({ text: `${q.slot}：${opt}` })"
+                    @click="selectFollowupOption(q.slot, opt, m.followup_questions.length)"
                   >
                     {{ opt }}
                   </button>
                 </div>
+              </div>
+              <div
+                v-if="idx === messages.length - 1 && session?.status === 'NEED_FOLLOWUP' && m.followup_questions.length >= 2"
+                class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f6ece4]"
+              >
+                <span class="text-[12.5px] text-[#755760]">可分别勾选多题答案，也可在下方输入框补充后统一提交</span>
+                <button
+                  type="button"
+                  class="btn-mm btn-mm-sun btn-mm-sm"
+                  :disabled="sending || (!hasDraftFollowupAnswers && !inputText.trim())"
+                  @click="submitBatchedFollowup(m.followup_questions)"
+                >
+                  提交本轮回答
+                </button>
               </div>
             </div>
           </div>

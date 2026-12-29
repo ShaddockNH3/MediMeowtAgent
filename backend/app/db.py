@@ -150,6 +150,23 @@ class TraceRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class DoctorFeedbackRecord(Base):
+    """医生端质控标注反馈记录（用于脱敏回流反哺评测集与自我迭代）。"""
+
+    __tablename__ = "doctor_feedbacks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(String(36), ForeignKey("intake_sessions.id"), index=True)
+    doctor_id: Mapped[str] = mapped_column(String(36), default="")
+    doctor_name: Mapped[str] = mapped_column(String(80), default="")
+    category: Mapped[str] = mapped_column(String(40), index=True)  # missed_question | wrong_triage | hallucination | wrong_dept | good_draft
+    note: Mapped[str] = mapped_column(Text, default="")
+    department: Mapped[str] = mapped_column(String(40), default="")
+    triage_level: Mapped[str] = mapped_column(String(16), default="GREEN")
+    redacted_excerpt: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 def get_db():
     db = SessionLocal()
     try:

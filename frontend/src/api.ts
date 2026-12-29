@@ -11,6 +11,7 @@ export interface SkillItem {
   slug: string
   aliases: string[]
   required_slots: string[]
+  critical_slots?: string[]
   file: string
   body: string
   is_fallback?: boolean
@@ -94,8 +95,13 @@ export interface SessionSummary {
   suggested_department: string
   status: string
   triage_level: 'GREEN' | 'YELLOW' | 'RED'
+  triage_sublevel?: string
+  complexity_tier?: 'SIMPLE' | 'STANDARD' | 'COMPLEX'
+  adaptive_max_rounds?: number
+  slot_coverage_ratio?: number
   summary: string
   followup_round: number
+  reopen_count?: number
   flagged_review: boolean
   signed_by: string
   created_at: string
@@ -265,4 +271,30 @@ export async function streamIntakeMessage(
       else if (eventType === 'error') throw new Error(parsed.error || 'AI 处理出错')
     }
   }
+}
+
+export async function switchSessionDepartment(sessionId: string, targetDepartment: string): Promise<SessionSummary> {
+  return apiFetch<SessionSummary>(`/api/sessions/${sessionId}/switch-department`, {
+    method: 'POST',
+    body: JSON.stringify({ target_department: targetDepartment }),
+  })
+}
+
+export async function reopenSession(sessionId: string): Promise<SessionSummary> {
+  return apiFetch<SessionSummary>(`/api/sessions/${sessionId}/reopen`, {
+    method: 'POST',
+  })
+}
+
+export type FeedbackCategory = 'missed_question' | 'wrong_triage' | 'hallucination' | 'wrong_dept' | 'good_draft'
+
+export async function submitDoctorFeedback(
+  sessionId: string,
+  category: FeedbackCategory,
+  note: string,
+): Promise<{ id: string; category: string; note: string }> {
+  return apiFetch(`/api/doctor/sessions/${sessionId}/feedback`, {
+    method: 'POST',
+    body: JSON.stringify({ category, note }),
+  })
 }

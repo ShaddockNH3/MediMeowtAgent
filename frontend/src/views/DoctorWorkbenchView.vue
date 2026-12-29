@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertTriangle, ArrowLeft, Copy, ShieldCheck, X } from 'lucide-vue-next'
-import { ApiError, apiFetch, fetchAttachmentObjectUrl, type PatientProfile, type SessionSummary } from '../api'
+import { ApiError, apiFetch, fetchAttachmentObjectUrl, submitDoctorFeedback, type FeedbackCategory, type PatientProfile, type SessionSummary } from '../api'
 import { useAppStore } from '../stores/app'
 import DoctorShell from '../components/DoctorShell.vue'
 
@@ -17,6 +17,40 @@ const mobilePane = ref<'soap' | 'ev'>('soap')
 const loadErr = ref('')
 const attachmentUrls = ref<Record<string, string>>({})
 const lightboxUrl = ref('')
+const feedbackCategory = ref<FeedbackCategory>('good_draft')
+const feedbackNote = ref('')
+const feedbackOpen = ref(false)
+const feedbackSubmitting = ref(false)
+
+const FEEDBACK_OPTIONS: { value: FeedbackCategory; label: string }[] = [
+  { value: 'good_draft', label: '草稿准确' },
+  { value: 'missed_question', label: '漏问关键项' },
+  { value: 'wrong_triage', label: '分诊有偏差' },
+  { value: 'wrong_dept', label: '推荐错科' },
+  { value: 'hallucination', label: '疑似无依据表述' },
+]
+
+const SUBLEVEL_LABELS: Record<string, string> = {
+  RED_IMMEDIATE: 'ESI-1/2 立即急诊',
+  YELLOW_SPECIALTY_URGENT: '专科急症绿通',
+  YELLOW_PRIORITY: '优先诊室关注',
+  GREEN_ROUTINE: '常规普通门诊',
+}
+
+async function handleSubmitFeedback() {
+  if (!session.value || feedbackSubmitting.value) return
+  feedbackSubmitting.value = true
+  try {
+    await submitDoctorFeedback(session.value.id, feedbackCategory.value, feedbackNote.value)
+    feedbackNote.value = ''
+    feedbackOpen.value = false
+    store.showToast('感谢质控反馈，已脱敏归档')
+  } catch (err: any) {
+    store.showToast(err?.message || '反馈提交失败')
+  } finally {
+    feedbackSubmitting.value = false
+  }
+}
 
 const evidences = computed<any[]>(() => session.value?.latest_result?.evidences || [])
 const verification = computed<any>(() => session.value?.latest_result?.verification || null)
@@ -198,6 +232,7 @@ onBeforeUnmount(clearAttachmentUrls)
           <span class="mono text-[12px] text-[#755760]">{{ session.code }} · {{ session.selected_department }}</span>
           <span class="pill-mm pill-sand">{{ session.visit_type === 'FOLLOWUP' ? '复诊随访' : '初诊' }}</span>
           <span class="pill-mm" :class="triageLabel.cls">{{ triageLabel.text }}</span>
+          <span v-if="session.triage_sublevel" class="pill-mm pill-sand text-[12px]">{{ SUBLEVEL_LABELS[session.triage_sublevel] || session.triage_sublevel }}</span>
         </div>
 
         <button type="button" class="btn-mm btn-mm-sm" @click="copyMedicalRecord">
@@ -356,9 +391,35 @@ onBeforeUnmount(clearAttachmentUrls)
             <textarea v-model="planText" class="input-mm" rows="3" placeholder="填写检查、诊断及处置建议…" />
           </div>
 
-          <div class="flex flex-wrap justify-end gap-2 mt-4">
-            <button type="button" class="btn-mm btn-mm-sm" @click="toggleFlag">{{ session.flagged_review ? '取消复核标记' : '标记待核实' }}</button>
-            <button type="button" class="btn-mm btn-mm-bark btn-mm-sm" @click="signNote">审核并签署</button>
+          <div class="flex flex-wrap justify-between items-center gap-2 mt-4">
+            <button type="button" class="btn-mm btn-mm-ghost btn-mm-sm text-[#755760]" @click="feedbackOpen = !feedbackOpen">
+              质控反馈
+            </button>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn-mm btn-mm-sm" @click="toggleFlag">{{ session.flagged_review ? '取消复核标记' : '标记待核实' }}</button>
+              <button type="button" class="btn-mm btn-mm-bark btn-mm-sm" @click="signNote">审核并签署</button>
+            </div>
+          </div>
+
+          <div v-if="feedbackOpen" class="mt-3 p-3.5 rounded-[14px] bg-[#f9f4f1] border border-[#f0dfd1] space-y-2.5">
+            <div class="text-[12.5px] font-medium text-[#28030f]">标注草稿质量（脱敏回流评测集）</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="opt in FEEDBACK_OPTIONS"
+                :key="opt.value"
+                type="button"
+                class="px-2.5 py-1 rounded-full text-[12px] border cursor-pointer"
+                :class="feedbackCategory === opt.value ? 'bg-[#28030f] text-[#f9f4f1] border-[#28030f]' : 'bg-white text-[#28030f] border-[#f0dfd1]'"
+                @click="feedbackCategory = opt.value"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+            <input v-model="feedbackNote" type="text" class="input-mm py-1.5 text-[13px]" placeholder="补充漏问项或改进建议（选填）" />
+            <div class="flex justify-end gap-2">
+              <button type="button" class="btn-mm btn-mm-ghost btn-mm-sm" @click="feedbackOpen = false">取消</button>
+              <button type="button" class="btn-mm btn-mm-bark btn-mm-sm" :disabled="feedbackSubmitting" @click="handleSubmitFeedback">提交反馈</button>
+            </div>
           </div>
         </div>
       </div>
